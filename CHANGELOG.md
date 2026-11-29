@@ -1,20 +1,23 @@
-# Jitouch Modern 更新日志
+# 更新日志
 
-## 2.84.0 · 2026-11-29
+## Jitouch Modern 2.84.0 · 2026-11-29
 
-**直接下载：**[DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) · [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)。App 压缩包解压后是 `Jitouch Modern.app`。
+**相较于 2.83.2：**这次补上了中文界面和手势动画，并改进了快捷键触发、内置触控板防误触，以及妙控触控板的轻点识别。
 
-适用于 Apple 芯片 Mac，最低 macOS 13。DMG 和 ZIP 包含同一个中英文应用。安装 DMG 时，退出旧版，打开磁盘映像，把 Jitouch Modern 拖入 Applications。
+### 更新了什么
 
-| 使用场景 | 以前的问题 | 这个版本的变化 |
-|---|---|---|
-| 把手势绑定到微信输入法的左 Option 加反斜杠 | 实体键盘可以唤起语音，手势却可能在当前应用里打出 «。旧绑定丢失左右修饰键及按下顺序，发送前也可能切换窗口。 | 在“所有应用”里重新录制组合键，并启用“保持当前窗口焦点”。全局快捷键会按顺序按下修饰键和主键，短暂停留，再反向释放。相同机制也适用于右 Option 或多个修饰键的组合。 |
-| 在 MacBook Pro 上边打字边用触控板 | 左手先擦到触控板边缘，右手随后落下，有机会被当作一次三指或四指轻触、按压。 | 内置触控板会结合边缘触点的间距和落下时间判断。一次接触被判为误触后，抬手过程也会取消该次绑定。习惯先把手指搭在边缘的人可以关闭“内置触控板多指防误触”。 |
-| 在 Mac mini 的妙控触控板上，中指停留、无名指轻触来点右键 | 两指前后错开时，原有斜向判断容易把方向判错。手势生成的右击还可能被点击过滤器拦截。 | 默认按两指的水平位置识别左右，可参照两指自然连线，在 −75° 至 +75° 之间每次微调 5°。例如中指停留时，无名指偏右下，就从 0° 向负值微调。绑定产生的右击现在能通过自身的过滤器。 |
-| 中指已经放稳，无名指轻点一下，或者连续轻点两次 | 原识别器要求先等 60 毫秒，并以接触面积作为门槛。短促、轻柔的触点可能整次被丢弃。 | 外置触控板现在接受至少提前 20 毫秒落下的固定指。轻触面积较小时，使用连续两帧的位置和方向确认，抬起后可直接再点。双指同时落下、明显滚动或真正进入绘制范围时仍会退出识别。 |
-| 配置“两指停留，另一指向上滑动” | Modern 设置中只有手势名称，很难看出哪两根手指应当停留。 | 点列表左侧图标即可播放演示，编辑时切换手势也会更新动画。触控板、妙控鼠标和绘制手势共验证了 93 项演示。 |
-| 同一份安装包分别用在中文和英文 Mac 上 | 旧版设置以英文为主。切换语言后，已保存快捷键的左右侧标签也可能沿用录制时的语言。 | 同一个 App 按 macOS 的语言偏好用简体中文、繁体中文或英文显示菜单、设置、手势和操作名称。新格式绑定的左右键标签会随界面语言重新生成。 |
+- **看得懂手势怎么做了。** 之前设置里只有手势名称；现在点击手势旁的图标，就能看动作演示。触控板、妙控鼠标和绘制手势共提供 93 个演示。
+- **界面会跟随 Mac 的语言。** 之前设置主要是英文；现在按系统语言显示简体中文、繁体中文或英文，同一个安装包即可在中文和英文 Mac 上使用。
+- **手势绑定快捷键更可靠。** 之前把微信输入法语音快捷键“左 Option + 反斜杠”绑到手势后，可能只打出 `«`，没有唤起语音。现在新录制的快捷键会保留左、右修饰键及按键顺序，也可选择保持当前窗口焦点。**升级后请重新录制旧快捷键绑定。**
+- **减少 MacBook 触控板误触。** 之前左手碰到触控板边缘，可能意外触发三指、四指轻触或按压；现在会识别并拦截这类接触。可在设置中关闭这项保护。
+- **改善妙控触控板的双指轻点。** 之前中指停留、右侧无名指轻点时，右键手势可能漏识别；现在更容易识别短促、轻柔或连续的轻点。两指连线有斜度时，可在设置中调整轻点角度。
 
-**验证范围**　已验证左 Option 按下、反斜杠按下与抬起、左 Option 释放的事件顺序、标记与时间间隔。自动化测试覆盖误触与正常手势的触点样例。微信输入法和豆包的端到端语音唤醒效果、不同手型下的实际误触率仍需实机反馈。
+### 下载与安装
 
-**来源与许可**　本版由 kchang90 基于 kitjub 的 Jitouch Modern v2.83.2（提交 8c1dcbe）修改。kitjub 基于 Aaron Kollasch 维护的社区分支，原作者为 Supasorn Suwajanakorn 和 Sukolsak Sakshuwong。沿用 GPL-3.0。[原作者仓库](https://github.com/sukolsak/jitouch) · [社区维护分支](https://github.com/JitouchApp/Jitouch) · [本次直接上游](https://github.com/kitjub/Jitouch/commit/8c1dcbe49d00b78634f96bcc6addbeb350dcc72f) · [许可证](LICENSE)
+[下载 DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) · [下载 App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)
+
+适用于 Apple 芯片 Mac，最低 macOS 13。退出旧版后，打开 DMG 或解压 App 压缩包，把 `Jitouch Modern.app` 拖到“应用程序”。
+
+**验证情况：**构建与自动化测试已通过。微信输入法、豆包的实际语音唤醒效果，以及不同触控板角度下的识别效果，还需要在对应设备上继续验证。
+
+**项目来源：**本版由 [kchang90](https://github.com/kchang90/Jitouch) 基于 [kitjub/Jitouch 2.83.2](https://github.com/kitjub/Jitouch/commit/8c1dcbe49d00b78634f96bcc6addbeb350dcc72f) 修改；其上游来自 [JitouchApp 社区分支](https://github.com/JitouchApp/Jitouch)。[原版 Jitouch](https://github.com/sukolsak/jitouch) 由 Supasorn Suwajanakorn 和 Sukolsak Sakshuwong 开发。沿用 [GPL-3.0 许可证](LICENSE)。
