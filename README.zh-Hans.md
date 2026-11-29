@@ -1,12 +1,16 @@
 # Jitouch Modern 2.84.0
 
+**语言 / Language：**[简体中文](README.zh-Hans.md) · [English](README.md)
+
+**下载：**[DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) · [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip) · [查看完整 Release](https://github.com/kchang90/Jitouch/releases/tag/v2.84.0)。macOS 的 `.app` 是文件夹，因此 App 下载项采用 ZIP 格式；解压后就是 `Jitouch Modern.app`。
+
 适用于 Apple 芯片的 Mac，最低系统版本为 macOS 13。界面按 macOS 首选语言顺序选择简体中文、繁体中文或英文，其他语言默认使用英文。简体中文随系统语言启用，也可以在“系统设置 → 通用 → 语言与地区 → 应用程序”中为 Jitouch Modern 选择简体中文。
 
 此版本由 kchang90 维护。原作由 Supasorn Suwajanakorn 和 Sukolsak Sakshuwong 开发，Aaron Kollasch 后续维护社区分支，kitjub 在其基础上开发了 Modern 版。本版直接基于 kitjub 的 v2.83.2。保留原项目的 GPL-3.0 许可证及版权声明。[原作](https://github.com/sukolsak/jitouch) · [社区维护分支](https://github.com/JitouchApp/Jitouch) · [直接上游](https://github.com/kitjub/Jitouch/tree/v2.83.2) · [本版更新与使用场景](CHANGELOG.md)
 
 ## 安装与使用
 
-1. 退出正在运行的 Jitouch，解压发布包，将 **Jitouch Modern.app** 拖到“应用程序”中，然后打开。手势配置保存在原有偏好设置中。
+1. 退出正在运行的 Jitouch。下载 DMG 后打开磁盘映像，或解压 App 压缩包；将 **Jitouch Modern.app** 拖到“应用程序”中，然后打开。手势配置保存在原有偏好设置中。
 2. 在“系统设置 → 隐私与安全性”中授予“辅助功能”和“输入监控”权限，回到 Jitouch 的“通用”页面点“重试”。如果 macOS 拦截首次启动，可在同一系统设置页检查应用名称后选择“仍要打开”。此本地构建使用临时签名。
 3. 从菜单栏打开“设置 → 触控板”。点击已绑定手势左侧的图标即可播放演示。点右侧的信息按钮可以编辑，选择其他手势时演示会随之切换。“所有未单独绑定的手势”是一条兜底规则。
 
@@ -26,4 +30,4 @@
 
 ## 开发
 
-安装苹果 Command Line Tools 后，在仓库根目录运行 `make` 构建应用、`make test` 运行测试、`make release` 构建并校验压缩包。社区问题的来源、优先级与复测条件见[社区反馈清单](docs/社区反馈.md)。
+安装苹果 Command Line Tools 后，在仓库根目录运行 `make` 构建应用、`make test` 运行测试、`make release` 构建并校验压缩包。后续版本的打包、上传与核对步骤见[发布流程](docs/发布流程.md)。社区问题的来源、优先级与复测条件见[社区反馈清单](docs/社区反馈.md)。

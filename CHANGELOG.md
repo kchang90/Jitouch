@@ -2,6 +2,8 @@
 
 ## 2.84.0 · 2026-11-29
 
+**直接下载：**[DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) · [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)。App 压缩包解压后是 `Jitouch Modern.app`。
+
 适用于 Apple 芯片 Mac，最低 macOS 13。DMG 和 ZIP 包含同一个中英文应用。安装 DMG 时，退出旧版，打开磁盘映像，把 Jitouch Modern 拖入 Applications。
 
 | 使用场景 | 以前的问题 | 这个版本的变化 |

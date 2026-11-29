@@ -1,6 +1,8 @@
 # Jitouch Modern
 
-[简体中文使用说明](README.zh-Hans.md)
+**语言 / Language:** [简体中文](README.zh-Hans.md) · [English](README.md)
+
+适用于 Apple 芯片 Mac 的触控板与妙控鼠标手势工具。可用手势切换窗口、执行快捷键等；设置界面会按系统语言显示中文或英文。当前版本为 **2.84.0**。查看[完整中文说明](README.zh-Hans.md)，或从 [Release 下载 DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) / [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)。
 
 **Jitouch for Apple Silicon and current macOS.** Extra multi-touch gestures for
 your MacBook trackpad, Magic Trackpad and Magic Mouse: switch tabs, close
@@ -43,9 +45,8 @@ you try it on another Mac, please
 
 ## Install
 
-1. Download `Jitouch-Modern-…-arm64.zip` from the
-   [latest release](https://github.com/kchang90/Jitouch/releases/latest).
-2. Unzip it and drag **Jitouch Modern** into your **Applications** folder.
+1. Download the [DMG installer](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) or [App ZIP](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip) from the [latest release](https://github.com/kchang90/Jitouch/releases/latest). A macOS `.app` is a folder, so the App download is compressed as a ZIP.
+2. Open the DMG, or unzip the App ZIP, and drag **Jitouch Modern.app** into your **Applications** folder.
 3. Open it. This build isn't notarized by Apple, so the first time macOS says it
    can't verify the app:
    1. Click **Done**.
@@ -86,7 +87,7 @@ make release    # build the release ZIP and DMG
 ```
 
 See [BUILDING-CLT.md](BUILDING-CLT.md) and [MODERNIZATION.md](MODERNIZATION.md)
-for details.
+for details. The [release checklist](docs/发布流程.md) records the steps for future versions.
 
 ## Credits and license
 
