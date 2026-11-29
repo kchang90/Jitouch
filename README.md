@@ -4,22 +4,38 @@
 
 适用于 Apple 芯片 Mac 的触控板与妙控鼠标手势工具。可用手势切换窗口、执行快捷键等；设置界面会按系统语言显示中文或英文。当前版本为 **2.84.0**。查看[完整中文说明](README.zh-Hans.md)，或从 [Release 下载 DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) / [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)。
 
-**Jitouch for Apple Silicon and current macOS.** Extra multi-touch gestures for
-your MacBook trackpad, Magic Trackpad and Magic Mouse: switch tabs, close
-windows, snap windows left/right, jump between windows, and more.
+**More gestures for your Mac.** Use your MacBook trackpad, Magic Trackpad or
+Magic Mouse to switch browser tabs, manage windows and run commands with one hand.
 
 **Version 2.84.0** follows the macOS preferred language (Simplified Chinese, Traditional Chinese or English, with English as the fallback). It restores gesture previews and updates shortcut playback, accidental-touch rejection and external trackpad settings. [Release notes and examples](CHANGELOG.md)
 
-This community edition is maintained by [kchang90](https://github.com/kchang90). It is based directly on [kitjub/Jitouch v2.83.2](https://github.com/kitjub/Jitouch/tree/v2.83.2), which modernized [Aaron Kollasch’s community fork](https://github.com/JitouchApp/Jitouch) of [the original Jitouch](https://github.com/sukolsak/jitouch) by Supasorn Suwajanakorn and Sukolsak Sakshuwong.
+## What the original Jitouch does
 
-![Jitouch Modern trackpad settings](docs/images/settings-trackpad.png)
+[Jitouch 2](https://www.jitouch.com/) was created by Supasorn Suwajanakorn and
+Sukolsak Sakshuwong. The original app expanded macOS gestures for the MacBook
+trackpad, Magic Trackpad and Magic Mouse. Its core features remain the starting
+point of this fork:
 
-## Features inherited from Jitouch Modern
+- **Browser and window gestures:** switch, open, refresh or close tabs; close or
+  minimize windows; and move between Spaces.
+- **Window control and extra clicks:** move or resize a window, maximize it or
+  place it on either side of the screen, and assign a middle click.
+- **Actions you choose:** assign a different action to each gesture, including
+  app-specific actions and keyboard shortcuts.
+- **Drawing gestures:** draw a letter or a short direction on the trackpad to
+  run an action without reaching for the keyboard.
 
-The original Jitouch's last release was in January 2023, and its issue tracker
-has open reports from people whose Jitouch stopped working on Sonoma and Apple
-Silicon Macs. This fork keeps Jitouch's gesture engine and your existing
-settings, and rebuilds the app around it:
+See the original guides for [trackpad](https://www.jitouch.com/index.php?page=trackpad),
+[Magic Mouse](https://www.jitouch.com/index.php?page=magicmouse) and
+[drawing gestures](https://www.jitouch.com/index.php?page=characters).
+
+## What Modern and this edition add
+
+This community edition is maintained by [kchang90](https://github.com/kchang90).
+It is based directly on [kitjub/Jitouch v2.83.2](https://github.com/kitjub/Jitouch/tree/v2.83.2),
+which modernized [Aaron Kollasch’s community fork](https://github.com/JitouchApp/Jitouch)
+of [the original Jitouch](https://github.com/sukolsak/jitouch). Modern keeps the
+gesture engine and existing preferences while rebuilding the settings app:
 
 - **Native Apple Silicon app.** One menu-bar app replaces the old Preference
   Pane, so there's nothing to install in System Settings.
@@ -37,9 +53,25 @@ settings, and rebuilds the app around it:
   Jitouch, so your gestures are already set up.
 - **Emergency stop.** Press ⌃⌥⌘⎋ to pause all gestures at any time.
 
-The upstream version was tested on an M1 Pro MacBook Pro with macOS 26. Built for macOS 13 or later. If
-you try it on another Mac, please
-[open an issue](https://github.com/kchang90/Jitouch/issues) to say how it went.
+**In 2.84.0:** the interface follows the Mac’s language, gesture icons play
+previews, recorded shortcuts preserve modifier keys and key order, and new
+trackpad options address accidental touches and light angled taps. See the
+[release notes](CHANGELOG.md) for examples. Built for Apple Silicon Macs with
+macOS 13 or later.
+
+## Screenshots
+
+**Trackpad gestures in English:** browse assignments and choose actions for
+individual gestures. The image shows the Modern settings layout.
+
+![English trackpad settings and gesture assignments](docs/images/settings-trackpad.png)
+
+**Trackpad gestures in Simplified Chinese:** the current 2.84.0 interface also
+shows accidental-touch protection and the Magic Trackpad tap-angle control.
+
+![Simplified Chinese trackpad settings with gesture assignments](docs/images/settings-trackpad-zh-Hans.png)
+
+**Assignment editor:** bind a gesture to an action or keyboard shortcut.
 
 ![Editing a gesture assignment](docs/images/settings-editor.png)
 

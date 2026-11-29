@@ -8,6 +8,35 @@
 
 此版本由 kchang90 维护。原作由 Supasorn Suwajanakorn 和 Sukolsak Sakshuwong 开发，Aaron Kollasch 后续维护社区分支，kitjub 在其基础上开发了 Modern 版。本版直接基于 kitjub 的 v2.83.2。保留原项目的 GPL-3.0 许可证及版权声明。[原作](https://github.com/sukolsak/jitouch) · [社区维护分支](https://github.com/JitouchApp/Jitouch) · [直接上游](https://github.com/kitjub/Jitouch/tree/v2.83.2) · [本版更新与使用场景](CHANGELOG.md)
 
+## 原版 Jitouch 2 能做什么
+
+[原作者的 Jitouch 2](https://www.jitouch.com/) 为 MacBook 内置触控板、妙控触控板和妙控鼠标增加了更多手势。这些主要功能也是本分支的基础：
+
+- **管理浏览器标签与窗口：**用手势切换、打开、刷新或关闭标签页；关闭、最小化窗口，或切换桌面空间。
+- **移动与排列窗口：**移动窗口、调整大小、最大化或贴靠到屏幕左右两侧；还能为触控板或妙控鼠标设置中键点击。
+- **自定义手势：**为不同手势选择操作，也能按应用分别设置，或绑定键盘快捷键。
+- **绘制手势：**在触控板上画字母或简单方向，即可执行指定操作。
+
+原作者还提供了[触控板手势](https://www.jitouch.com/index.php?page=trackpad)、[妙控鼠标手势](https://www.jitouch.com/index.php?page=magicmouse)和[绘制手势](https://www.jitouch.com/index.php?page=characters)的说明。
+
+## 现代版增加了什么
+
+kitjub 的 Modern 版把旧的系统偏好设置面板改成菜单栏应用和新的设置窗口，并保留原有手势配置。本分支 2.84.0 进一步加入跟随系统语言的中文界面、手势动画、按顺序发送的快捷键，以及内置和外置触控板的识别改进。具体变化见[更新日志](CHANGELOG.md)。
+
+## 软件截图
+
+**简体中文触控板设置（2.84.0）：**查看手势绑定，并调整防误触与妙控触控板双指轻点角度。
+
+![简体中文触控板设置、手势绑定和防误触选项](docs/images/settings-trackpad-zh-Hans.png)
+
+**英文触控板设置：**同一套手势可以按应用分组，分别选择操作。
+
+![英文触控板设置和手势绑定](docs/images/settings-trackpad.png)
+
+**操作编辑窗口：**为手势选择操作或键盘快捷键。
+
+![手势操作和快捷键编辑窗口](docs/images/settings-editor.png)
+
 ## 安装与使用
 
 1. 退出正在运行的 Jitouch。下载 DMG 后打开磁盘映像，或解压 App 压缩包；将 **Jitouch Modern.app** 拖到“应用程序”中，然后打开。手势配置保存在原有偏好设置中。
