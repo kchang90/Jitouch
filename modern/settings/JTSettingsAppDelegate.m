@@ -73,14 +73,14 @@
     self.statusItem.button.image = image;
 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Jitouch Modern"];
-    self.enabledMenuItem = [[NSMenuItem alloc] initWithTitle:@"Enable Jitouch Modern"
+    self.enabledMenuItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Enable Jitouch Modern", nil)
                                                      action:@selector(toggleEnabled:)
                                               keyEquivalent:@""];
     self.enabledMenuItem.target = self;
     [menu addItem:self.enabledMenuItem];
     [menu addItem:[NSMenuItem separatorItem]];
 
-    NSMenuItem *settingsItem = [[NSMenuItem alloc] initWithTitle:@"Settings…"
+    NSMenuItem *settingsItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Settings…", nil)
                                                           action:@selector(showSettings:)
                                                    keyEquivalent:@","];
     settingsItem.target = self;
@@ -88,7 +88,7 @@
     [menu addItem:[NSMenuItem separatorItem]];
 
     NSMenuItem *emergencyItem = [[NSMenuItem alloc]
-        initWithTitle:@"Emergency Pause Gestures"
+        initWithTitle:NSLocalizedString(@"Emergency Pause Gestures", nil)
                action:@selector(emergencyPause:)
         keyEquivalent:@"\e"];
     emergencyItem.keyEquivalentModifierMask =
@@ -98,7 +98,7 @@
     [menu addItem:emergencyItem];
     [menu addItem:[NSMenuItem separatorItem]];
 
-    NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:@"Quit Jitouch Modern"
+    NSMenuItem *quitItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Quit Jitouch Modern", nil)
                                                       action:@selector(quit:)
                                                keyEquivalent:@"q"];
     quitItem.target = self;

@@ -28,17 +28,17 @@ enum EngineStatus {
 
     var title: String {
         switch self {
-        case .active: return "Gestures are active"
-        case .paused: return "Gestures are paused"
-        case .needsPermission: return "Permission required"
-        case .stopped: return "Gesture engine is stopped"
+        case .active: return jtText("Gestures are active")
+        case .paused: return jtText("Gestures are paused")
+        case .needsPermission: return jtText("Permission required")
+        case .stopped: return jtText("Gesture engine is stopped")
         }
     }
 
     var detail: String? {
         switch self {
         case .needsPermission(let detail): return detail
-        case .stopped: return "Check permissions, then retry."
+        case .stopped: return jtText("Check permissions, then retry.")
         default: return nil
         }
     }
@@ -142,10 +142,10 @@ final class SettingsModel: ObservableObject {
         let accessibility = engine.accessibilityGranted
         let inputMonitoring = engine.inputMonitoringGranted
         if !accessibility && !inputMonitoring {
-            return .needsPermission("Allow Jitouch Modern in Accessibility and Input Monitoring.")
+            return .needsPermission(jtText("Allow Jitouch Modern in Accessibility and Input Monitoring."))
         }
-        if !accessibility { return .needsPermission("Allow Jitouch Modern in Accessibility.") }
-        if !inputMonitoring { return .needsPermission("Allow Jitouch Modern in Input Monitoring.") }
+        if !accessibility { return .needsPermission(jtText("Allow Jitouch Modern in Accessibility.")) }
+        if !inputMonitoring { return .needsPermission(jtText("Allow Jitouch Modern in Input Monitoring.")) }
         if !engine.isRunning { return .stopped }
         return .active
     }
@@ -213,7 +213,7 @@ final class SettingsModel: ObservableObject {
                     try SMAppService.mainApp.unregister()
                 }
             } catch {
-                self.errorMessage = "Couldn't change Open at Login: \(error.localizedDescription)"
+                self.errorMessage = String(format: jtText("Couldn't change Open at Login: %@"), error.localizedDescription)
             }
             self.objectWillChange.send()
         })

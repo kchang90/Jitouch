@@ -1,17 +1,18 @@
 # Jitouch Modern
 
+[简体中文使用说明](README.zh-Hans.md)
+
 **Jitouch for Apple Silicon and current macOS.** Extra multi-touch gestures for
 your MacBook trackpad, Magic Trackpad and Magic Mouse: switch tabs, close
 windows, snap windows left/right, jump between windows, and more.
 
-> **Unofficial community fork.** Based on
-> [JitouchApp/Jitouch](https://github.com/JitouchApp/Jitouch), modified by
-> [kitjub](https://github.com/kitjub) in 2026. Not endorsed by the original
-> authors.
+**Version 2.84.0** follows the macOS preferred language (Simplified Chinese, Traditional Chinese or English, with English as the fallback). It restores gesture previews and updates shortcut playback, accidental-touch rejection and external trackpad settings. [Release notes and examples](CHANGELOG.md)
+
+This community edition is maintained by [kchang90](https://github.com/kchang90). It is based directly on [kitjub/Jitouch v2.83.2](https://github.com/kitjub/Jitouch/tree/v2.83.2), which modernized [Aaron Kollasch’s community fork](https://github.com/JitouchApp/Jitouch) of [the original Jitouch](https://github.com/sukolsak/jitouch) by Supasorn Suwajanakorn and Sukolsak Sakshuwong.
 
 ![Jitouch Modern trackpad settings](docs/images/settings-trackpad.png)
 
-## Why this fork
+## Features inherited from Jitouch Modern
 
 The original Jitouch's last release was in January 2023, and its issue tracker
 has open reports from people whose Jitouch stopped working on Sonoma and Apple
@@ -34,16 +35,16 @@ settings, and rebuilds the app around it:
   Jitouch, so your gestures are already set up.
 - **Emergency stop.** Press ⌃⌥⌘⎋ to pause all gestures at any time.
 
-Tested on an M1 Pro MacBook Pro with macOS 26. Built for macOS 13 or later. If
+The upstream version was tested on an M1 Pro MacBook Pro with macOS 26. Built for macOS 13 or later. If
 you try it on another Mac, please
-[open an issue](https://github.com/kitjub/Jitouch/issues) to say how it went.
+[open an issue](https://github.com/kchang90/Jitouch/issues) to say how it went.
 
 ![Editing a gesture assignment](docs/images/settings-editor.png)
 
 ## Install
 
 1. Download `Jitouch-Modern-…-arm64.zip` from the
-   [latest release](https://github.com/kitjub/Jitouch/releases/latest).
+   [latest release](https://github.com/kchang90/Jitouch/releases/latest).
 2. Unzip it and drag **Jitouch Modern** into your **Applications** folder.
 3. Open it. This build isn't notarized by Apple, so the first time macOS says it
    can't verify the app:
@@ -81,7 +82,7 @@ You only need Apple's Command Line Tools (`xcode-select --install`), not Xcode.
 make            # build build/Jitouch Modern.app
 make test       # run the unit tests
 make install    # install to ~/Applications and open at login
-make release    # build the release zip
+make release    # build the release ZIP and DMG
 ```
 
 See [BUILDING-CLT.md](BUILDING-CLT.md) and [MODERNIZATION.md](MODERNIZATION.md)

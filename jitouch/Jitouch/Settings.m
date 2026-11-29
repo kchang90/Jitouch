@@ -32,6 +32,8 @@ int logLevel;
 //Trackpad
 int enTPAll;
 int enHanded;
+int builtinPalmGuard;
+double externalTapSlope;
 int nativeThreeFingerDragProtection;
 
 //Magic Mouse
@@ -272,6 +274,11 @@ static int notSynchronize;
     //Trackpad
     enTPAll = [[settings objectForKey:@"enTPAll"] intValue];
     enHanded = [[settings objectForKey:@"Handed"] intValue];
+    builtinPalmGuard = !settings[@"BuiltinPalmGuard"] || [settings[@"BuiltinPalmGuard"] boolValue];
+    // Earlier builds stored left/right diagonal presets as -1, 0 or 1.
+    double angle = settings[@"ExternalTapAngle"] ? [settings[@"ExternalTapAngle"] doubleValue]
+                                                 : 45.0 * [settings[@"ExternalTapAxis"] intValue];
+    externalTapSlope = tan(fmin(75.0, fmax(-75.0, angle)) * M_PI / 180.0);
     id nativeDragProtection = [settings objectForKey:@"NativeThreeFingerDragProtection"];
     // Existing installations predate this key. Fail safe: keep macOS native
     // dragging protected until the user explicitly chooses otherwise.

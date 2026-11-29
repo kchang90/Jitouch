@@ -47,10 +47,33 @@ bool JTOneFixTapClassifierAddSample(JTOneFixTapClassifier *classifier,
                                     int secondContactID,
                                     float secondX,
                                     float secondY,
-                                    bool leftHanded);
+                                    bool leftHanded, double slope);
 
 JTOneFixTapDirection JTOneFixTapClassifierDirection(
     const JTOneFixTapClassifier *classifier);
+
+typedef struct {
+    int id;
+    float x, y, size;
+} JTTapContact;
+
+typedef struct {
+    int phase;
+    int anchorID;
+    double anchorTime, pairTime;
+    JTTapContact anchorStart, tapStart;
+    bool owned;
+    JTOneFixTapClassifier direction;
+} JTAnchoredTap;
+
+typedef struct {
+    bool began, ended;
+    JTOneFixTapDirection direction;
+} JTAnchoredTapResult;
+
+JTAnchoredTapResult JTAnchoredTapUpdate(JTAnchoredTap *state, const JTTapContact *contacts,
+    int count, double time, double tapDuration, float sizeThreshold, float drawingLimit,
+    bool external, bool leftHanded, double slope);
 
 #ifdef __cplusplus
 }

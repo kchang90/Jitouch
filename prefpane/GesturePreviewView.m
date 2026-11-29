@@ -32,9 +32,6 @@ static inline float mylen(float dx, float dy) {
     CGContextRef myContext = [[NSGraphicsContext currentContext] CGContext];
 
     double time = counter*0.02;
-    static double accumT;
-    static double accumLen;
-    static float lastX, lastY;
     float w = self.frame.size.width;
     float h = self.frame.size.height;
     float x, y;
@@ -88,6 +85,8 @@ static inline float mylen(float dx, float dy) {
                     lastI = i+1;
                 }
 
+                x = lastX;
+                y = lastY;
                 while (accumLen < realT * hg.fg[i].len) {
                     float t = accumT;
                     float tt = 1.0f-t;
@@ -540,7 +539,7 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
 - (void)bezier:(float*)a n:(int)n {
     hg.n = n;
 
-    double accumT = 0;
+    double elapsed = 0;
     for (int i = 0; i < n; i++) {
         hg.fg[i].x[0] = a[i*8 + 0]*0.4 + 0.3;
         hg.fg[i].y[0] = a[i*8 + 1]*0.5 + 0.25;
@@ -553,30 +552,30 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
 
         float len = 0;
         float t = 0;
-        float x, y, lastX, lastY;
+        float x, y, previousX, previousY;
         while (t < 1) {
             x = (1-t)*(1-t)*(1-t)*hg.fg[i].x[0] + 3*(1-t)*(1-t)*t*hg.fg[i].cpx[0] + 3*(1-t)*t*t*hg.fg[i].cpx[1] + t*t*t*hg.fg[i].x[1];
             y = (1-t)*(1-t)*(1-t)*hg.fg[i].y[0] + 3*(1-t)*(1-t)*t*hg.fg[i].cpy[0] + 3*(1-t)*t*t*hg.fg[i].cpy[1] + t*t*t*hg.fg[i].y[1];
             if (t == 0) {
-                lastX = x;
-                lastY = y;
+                previousX = x;
+                previousY = y;
             }
-            len += mylen(lastX-x, lastY-y);
+            len += mylen(previousX-x, previousY-y);
             t += 0.01;
-            lastX = x;
-            lastY = y;
+            previousX = x;
+            previousY = y;
         }
 
-        hg.fg[i].t[0] = accumT;
-        hg.fg[i].t[1] = accumT + len*1.7;
+        hg.fg[i].t[0] = elapsed;
+        hg.fg[i].t[1] = elapsed + len*1.7;
         hg.fg[i].len = len;
-        accumT += len*1.7;
+        elapsed += len*1.7;
         hg.fg[i].t[2] = hg.fg[i].t[3] = -1;
         hg.fg[i].type = 1;
     }
     hg.fg[n-1].t[2] = hg.fg[n-1].t[0];
     hg.fg[n-1].t[3] = hg.fg[n-1].t[1]+0.3;
-    hg.t = accumT + 1.0;
+    hg.t = elapsed + 1.0;
     hg.type = 1;
 }
 
@@ -984,14 +983,14 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
     hg.t = 1*2;
     float s[2] = {0, 0};
 
-    setFG(&hg.fg[0], s[0]+0.11, s[1]+0.84, s[0]+0.11, s[1]+0.84, 0, 4);
-    setFG(&hg.fg[1], s[0]+0.87, s[1]+0.84, s[0]+0.87, s[1]+0.84, 0, 4);
+    setFG(&hg.fg[0], s[0]+0.11, s[1]+0.84, s[0]+0.11, s[1]+0.84, 0.15, 0.85);
+    setFG(&hg.fg[1], s[0]+0.87, s[1]+0.84, s[0]+0.87, s[1]+0.84, 0.15, 0.85);
 }
 
 - (void)createMMThumb {
     hg.n = 1;
     hg.t = 0.7*2;
-    setFG(&hg.fg[0], 0.15, 0.55, 0.15, 0.55, 0, 1.0);
+    setFG(&hg.fg[0], 0.15, 0.55, 0.15, 0.55, 0.1, 0.55);
 }
 
 - (void)createMMMiddleClick {
@@ -1040,6 +1039,8 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
 
 
 - (void)create:(NSString*)gesture forDevice:(int)aDevice {
+    memset(&hg, 0, sizeof(hg));
+    counter = lastI = 0;
     [self setGes:gesture];
     device = aDevice;
 
@@ -1115,13 +1116,20 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
             [self createFourSwipeRight];
         } else if ([gesture isEqualToString:@"All Unassigned Gestures"]) {
 
+        } else if ([gesture isEqualToString:@"Left-Side Volume Scrub"]) {
+            [self createLeftSideScroll];
+        } else if ([gesture isEqualToString:@"Right-Side Volume Scrub"]) {
+            [self createRightSideScroll];
         } else {
-            [self performSelector:NSSelectorFromString([NSString stringWithFormat:@"create%@",
-            [[[[gesture stringByReplacingOccurrencesOfString:@" " withString:@""]
-             stringByReplacingOccurrencesOfString:@"-" withString:@""]
-             stringByReplacingOccurrencesOfString:@"/" withString:@"S"]
-             stringByReplacingOccurrencesOfString:@"\\" withString:@"BS"]
-            ])];
+            static NSSet *drawingNames;
+            if (!drawingNames) drawingNames = [[NSSet alloc] initWithArray:
+                [@"A B C D E F G H I J K L M N O P Q R S T U V W X Y Z Up Down Left Right LeftRight RightLeft UpLeft UpRight LeftUp RightUp SUp SDown BSUp BSDown LeftSideScroll RightSideScroll" componentsSeparatedByString:@" "]];
+            NSString *name = [[[[gesture stringByReplacingOccurrencesOfString:@" " withString:@""]
+                stringByReplacingOccurrencesOfString:@"-" withString:@""]
+                stringByReplacingOccurrencesOfString:@"/" withString:@"S"]
+                stringByReplacingOccurrencesOfString:@"\\" withString:@"BS"];
+            if ([drawingNames containsObject:name])
+                [self performSelector:NSSelectorFromString([@"create" stringByAppendingString:name])];
         }
 
     } else {
@@ -1180,12 +1188,18 @@ static void setFGx(FingerGesture *out, float x1, float y1, float x2, float y2, f
     [self setNeedsDisplay:YES];
 }
 
+- (BOOL)hasAnimation {
+    return hg.n > 0 && hg.t > 0;
+}
+
 - (void)startTimer {
+    if (timer) return;
     timer = [NSTimer scheduledTimerWithTimeInterval:0.0175 target:self selector:@selector(handleTimer:) userInfo:nil repeats:YES];
 }
 
 - (void)stopTimer {
     [timer invalidate];
+    timer = nil;
 }
 
 - (void)dealloc {

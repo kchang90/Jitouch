@@ -24,6 +24,7 @@
 #import "JTCloseStrategy.h"
 #import "JTEdgeVolumeScrubPolicy.h"
 #import "JTKeyboardEvent.h"
+#import "JTMultiFingerGuard.h"
 #import "JTOneFixTapClassifier.h"
 #import "JTOneFixTapClickSuppression.h"
 #import "JTPreviousWindowPolicy.h"
@@ -128,6 +129,7 @@ void MTUnregisterContactFrameCallback(MTDeviceRef, MTContactCallbackFunction);
 void MTDeviceStop(MTDeviceRef);
 void MTDeviceRelease(MTDeviceRef);
 bool MTDeviceIsRunning(MTDeviceRef);
+bool MTDeviceIsBuiltIn(MTDeviceRef) __attribute__((weak_import));
 void MTDeviceGetFamilyID(MTDeviceRef, int*);
 OSStatus MTDeviceGetDeviceID(MTDeviceRef, uint64_t*) __attribute__ ((weak_import));    // no 10.5
 
@@ -146,6 +148,8 @@ static int quickTabSwitching;
 
 static int middleClickFlag, magicMouseThreeFingerFlag;
 static int trackpadNFingers, trackpadClicked;
+static atomic_int trackpadClickContacts;
+static const int64_t jtClickActionTag = 0x4a54434c49434b;
 static JTThreeFingerDragPolicy nativeThreeFingerDragPolicy =
     JT_THREE_FINGER_DRAG_POLICY_INITIALIZER;
 static JTEdgeVolumeScrubPolicy edgeVolumeScrubPolicy =
@@ -313,6 +317,7 @@ static void releaseSimulatedPointerState(void) {
 
 static void turnOffTrackpad() {
     trackpadNFingers = 0;
+    atomic_store(&trackpadClickContacts, 0);
     JTThreeFingerDragPolicyReset(&nativeThreeFingerDragPolicy);
     JTEdgeVolumeScrubPolicyReset(&edgeVolumeScrubPolicy);
     JTVolumeStepAccumulatorClear(&volumeStepAccumulator);
@@ -342,6 +347,7 @@ static void turnOffCharacters() {
 }
 
 void turnOffGestures() {
+    [keyUtil finishRecordedShortcuts];
     releaseSimulatedPointerState();
     turnOffTrackpad();
     turnOffMagicMouse();
@@ -604,7 +610,7 @@ static NSString* nameOfAxui(CFTypeRef ref) {
     pid_t theTgtAppPID = 0;
     ProcessSerialNumber theTgtAppPSN = {0, 0};
     CFStringRef processName = NULL;
-    if (AXUIElementGetPid(ref, &theTgtAppPID) == kAXErrorSuccess &&
+    if (ref && AXUIElementGetPid(ref, &theTgtAppPID) == kAXErrorSuccess &&
         GetProcessForPID(theTgtAppPID, &theTgtAppPSN) == noErr) {
         CopyProcessName(&theTgtAppPSN, &processName);
     }
@@ -996,19 +1002,6 @@ static void simulateKeyCodeForTarget(CGKeyCode keyCode,
                    targetPID:keyboardTargetPID(targetPID)];
 }
 
-static void simulateKeyCodeForUserSession(CGKeyCode keyCode,
-                                          BOOL shiftDown,
-                                          BOOL controlDown,
-                                          BOOL optionDown,
-                                          BOOL commandDown) {
-    [keyUtil simulateKeyCode:keyCode
-                    ShftDown:shiftDown
-                    CtrlDown:controlDown
-                     AltDown:optionDown
-                     CmdDown:commandDown];
-}
-
-
 static void doCommand(NSString *gesture, int device) {
     CFTypeRef axui;
     if (device == CHARRECOGNITION) {
@@ -1196,11 +1189,13 @@ static void doCommand(NSString *gesture, int device) {
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventOtherMouseDown, location, kCGMouseButtonCenter);
                 CGEventSetIntegerValueField(eventRef, kCGMouseEventButtonNumber, 2);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventOtherMouseUp, location, kCGMouseButtonCenter);
                 //CGEventSetIntegerValueField(eventRef, kCGMouseEventButtonNumber, 2);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
             } else if ([command isEqualToString:@"Show Desktop"]) {
@@ -1227,10 +1222,12 @@ static void doCommand(NSString *gesture, int device) {
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDown, location, kCGMouseButtonLeft);
                 CGEventSetIntegerValueField(eventRef, kCGMouseEventButtonNumber, 0);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, location, kCGMouseButtonLeft);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
             } else if ([command isEqualToString:@"Right Click"]) {
@@ -1242,10 +1239,12 @@ static void doCommand(NSString *gesture, int device) {
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventRightMouseDown, location, kCGMouseButtonRight);
                 CGEventSetIntegerValueField(eventRef, kCGMouseEventButtonNumber, 1);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
 
                 eventRef = CGEventCreateMouseEvent(NULL, kCGEventRightMouseUp, location, kCGMouseButtonRight);
+                CGEventSetIntegerValueField(eventRef, kCGEventSourceUserData, jtClickActionTag);
                 CGEventPost(kCGSessionEventTap, eventRef);
                 CFRelease(eventRef);
             } else if ([command isEqualToString:@"Refresh"]) {
@@ -1310,7 +1309,7 @@ static void doCommand(NSString *gesture, int device) {
                            }
                     } else {
                         NSAlert *alert = [[NSAlert alloc] init];
-                        [alert setMessageText:[NSString stringWithFormat:@"Can't open the file \"%@\"", openFilePath]];
+                        [alert setMessageText:[NSString stringWithFormat:NSLocalizedString(@"Can't open the file \"%@\"", nil), openFilePath]];
                         //[alert setInformativeText:@""];
                         [alert setAlertStyle:NSWarningAlertStyle];
                         [NSApp activateIgnoringOtherApps:YES];
@@ -1338,7 +1337,7 @@ static void doCommand(NSString *gesture, int device) {
                 JTShortcutFocusPolicyForChord(shortcutKeyCode,
                                               modifierFlags);
             CFTypeRef tmpRef = nil;
-            if (device != CHARRECOGNITION &&
+            if (device != CHARRECOGNITION && ![commandDict[@"KeepShortcutFocus"] boolValue] &&
                 focusPolicy == JTShortcutFocusPolicyActivatePointerTarget) {
                 tmpRef = activateWindowAtPosition(x, y);
             }
@@ -1357,12 +1356,9 @@ static void doCommand(NSString *gesture, int device) {
              * deliberately skips pointer-window activation; ordinary recorded
              * shortcuts retain Jitouch's focus-follows-pointer behavior.
              */
-            simulateKeyCodeForUserSession(
-                shortcutKeyCode,
-                (modifierFlags & kCGEventFlagMaskShift) != 0,
-                (modifierFlags & kCGEventFlagMaskControl) != 0,
-                (modifierFlags & kCGEventFlagMaskAlternate) != 0,
-                (modifierFlags & kCGEventFlagMaskCommand) != 0);
+            [keyUtil sendRecordedKey:shortcutKeyCode flags:modifierFlags
+                       modifierOrder:commandDict[@"ModifierKeyOrder"]
+                              global:[commandDict[@"KeepShortcutFocus"] boolValue]];
             CFSafeRelease(tmpRef);
 
         }
@@ -1532,12 +1528,13 @@ static void gestureTrackpadTab4(const Finger *data, int nFingers, double timesta
 }
 
 
-static void gestureTrackpadFourFingerTap(const Finger *data, int nFingers, double timestamp) {
+static void gestureTrackpadFourFingerTap(const Finger *data, int nFingers, double timestamp, bool rejected) {
     static double sttime = -1;
     static int step = 0;
     static double fing[4][2];
     static double fourFingerTapTime;
     fourFingerTapTriggered = FALSE;
+    if (rejected) { step = 0; sttime = -1; return; }
     if (nFingers > 4)
         step = 2;
     else if (trackpadTab4Triggered) {
@@ -1562,8 +1559,8 @@ static void gestureTrackpadFourFingerTap(const Finger *data, int nFingers, doubl
                     fourFingerTapTime = timestamp;
                     step = 3;
                 }
-                else if (!trackpadClicked) {
-                    dispatchCommand(@"Four-Finger Tap", TRACKPAD);
+                else {
+                    if (!trackpadClicked) dispatchCommand(@"Four-Finger Tap", TRACKPAD);
                     step = 0;
                     sttime = -1;
                 }
@@ -1931,11 +1928,11 @@ static void gestureTrackpadOneFixTwoSlide(const Finger *data, int nFingers, doub
     }
 }
 
-static void gestureTrackpadThreeFingerTap(const Finger *data, int nFingers, double timestamp) {
+static void gestureTrackpadThreeFingerTap(const Finger *data, int nFingers, double timestamp, bool rejected) {
     static double sttime = -1;
     static int step = 0;
     static double fing[3][2];
-    static int idf[3];
+    if (rejected) { step = 0; sttime = -1; return; }
     if (nFingers > 3)
         step = 2;
     else if (step == 0 && nFingers == 3) {
@@ -1947,17 +1944,7 @@ static void gestureTrackpadThreeFingerTap(const Finger *data, int nFingers, doub
                 fing[i][0] = data[i].px;
                 fing[i][1] = data[i].py;
             }
-            idf[0] = 0;
-            idf[2] = 2;
-            for (int i = 0; i < 3; i++) {
-                if (data[i].px + data[i].py < data[idf[0]].px + data[idf[0]].py)
-                    idf[0] = i;
-                if (data[i].px + data[i].py > data[idf[2]].px + data[idf[2]].py)
-                    idf[2] = i;
-            }
-            idf[1] = 3 - idf[0] - idf[2];
-            for (int i = 0; i < 3; i++)
-                idf[i] = data[idf[i]].identifier;
+
         }
     } else if (step == 1) {
         if (nFingers <= 1) {
@@ -1981,123 +1968,27 @@ static void gestureTrackpadThreeFingerTap(const Finger *data, int nFingers, doub
 }
 
 
-static void gestureTrackpadOneFixOneTap(const Finger *data, int nFingers, double timestamp) {
-    static double sttime = -1;
-    static float fixedStart[2];
-    static float tappingStart[2];
-    static int step = 0;
-    static double restTime = -1;
-    static int fixId = -1;
-    static int tappingId = -1;
-    static JTOneFixTapClassifier classifier =
-        JT_ONE_FIX_TAP_CLASSIFIER_INITIALIZER;
-
-    if (nFingers == 0) {
-        restTime = -1;
+static void gestureTrackpadOneFixOneTap(const Finger *data, int nFingers, double timestamp,
+                                       bool external, double slope) {
+    static JTAnchoredTap state;
+    JTTapContact contacts[2];
+    int count = 0;
+    for (int i = 0; i < nFingers; i++) {
+        // The lift frame can carry a drifting position. It ends this contact.
+        if (data[i].state == MTTouchStateBreakTouch) continue;
+        if (count < 2)
+            contacts[count] = (JTTapContact){data[i].identifier, data[i].px, data[i].py, data[i].size};
+        count++;
     }
-
-    if (step == 0 && nFingers == 1) {
-        step = 1;
-        fixId = data[0].identifier;
-        tappingId = -1;
-        JTOneFixTapClassifierReset(&classifier);
-        sttime = -1;
-        if (restTime < 0)
-            restTime = timestamp;
-    } else if (step == 1) {
-        if (nFingers == 2) {
-            if (timestamp - restTime >= 0.06 && (!enCharRegTP || fabs(data[0].px - data[1].px) <= charRegIndexRingDistance) &&
-                lenSqr(data[0].px, data[0].py, data[1].px, data[1].py) < 0.15) {
-                if (sttime < 0)
-                    sttime = timestamp;
-                if ((data[0].identifier == fixId || data[0].size > stvt / 10) &&
-                   (data[1].identifier == fixId || data[1].size > stvt / 10)) {
-                    int fixedIndex = data[0].identifier == fixId ? 0 :
-                                     (data[1].identifier == fixId ? 1 : -1);
-                    if (fixedIndex >= 0) {
-                        int tappingIndex = 1 - fixedIndex;
-                        tappingId = data[tappingIndex].identifier;
-                        if (JTOneFixTapClassifierBegin(
-                                &classifier, fixId, tappingId) &&
-                            JTOneFixTapClassifierAddSample(
-                                &classifier,
-                                data[0].identifier, data[0].px, data[0].py,
-                                data[1].identifier, data[1].px, data[1].py,
-                                enHanded != 0)) {
-                            fixedStart[0] = data[fixedIndex].px;
-                            fixedStart[1] = data[fixedIndex].py;
-                            tappingStart[0] = data[tappingIndex].px;
-                            tappingStart[1] = data[tappingIndex].py;
-                            JTOneFixTapClickSuppressionBegin(
-                                &oneFixTapClickSuppression);
-                            step = 2;
-                        }
-                    }
-                }
-            } else {
-                step = 0;
-                JTOneFixTapClassifierReset(&classifier);
-            }
-        } else if (nFingers == 1) {
-            sttime = -1;
-            fixId = data[0].identifier;
-            tappingId = -1;
-            JTOneFixTapClassifierReset(&classifier);
-        } else {
-            step = 0;
-            JTOneFixTapClassifierReset(&classifier);
-        }
-    } else if (step == 2) {
-        if (nFingers == 1) {
-            if (timestamp - sttime <= clickSpeed &&
-                data[0].identifier == fixId) {
-                JTOneFixTapDirection direction =
-                    JTOneFixTapClassifierDirection(&classifier);
-                if (direction == JTOneFixTapDirectionLeft) {
-                    dispatchCommand(@"One-Fix Left-Tap", TRACKPAD);
-                } else if (direction == JTOneFixTapDirectionRight) {
-                    dispatchCommand(@"One-Fix Right-Tap", TRACKPAD);
-                } else if (logLevel >= LOG_LEVEL_INFO) {
-                    NSLog(@"Ignored ambiguous One-Fix tap direction");
-                }
-            }
-            JTOneFixTapClickSuppressionEnd(
-                &oneFixTapClickSuppression, monotonicTimeNanos());
-            step = 0;
-            tappingId = -1;
-            JTOneFixTapClassifierReset(&classifier);
-        } else if (nFingers == 2) {
-            int fixedIndex = data[0].identifier == fixId ? 0 :
-                             (data[1].identifier == fixId ? 1 : -1);
-            int tappingIndex = data[0].identifier == tappingId ? 0 :
-                               (data[1].identifier == tappingId ? 1 : -1);
-            if (fixedIndex < 0 || tappingIndex < 0 ||
-                fixedIndex == tappingIndex ||
-                lenSqr(data[fixedIndex].px, data[fixedIndex].py,
-                       fixedStart[0], fixedStart[1]) > 0.001 ||
-                lenSqr(data[tappingIndex].px, data[tappingIndex].py,
-                       tappingStart[0], tappingStart[1]) > 0.001 ||
-                !JTOneFixTapClassifierAddSample(
-                    &classifier,
-                    data[0].identifier, data[0].px, data[0].py,
-                    data[1].identifier, data[1].px, data[1].py,
-                    enHanded != 0)) {
-                JTOneFixTapClickSuppressionEnd(
-                    &oneFixTapClickSuppression, monotonicTimeNanos());
-                step = 0;
-                tappingId = -1;
-                JTOneFixTapClassifierReset(&classifier);
-            }
-        } else {
-            JTOneFixTapClickSuppressionEnd(
-                &oneFixTapClickSuppression, monotonicTimeNanos());
-            step = 0;
-            tappingId = -1;
-            JTOneFixTapClassifierReset(&classifier);
-        }
-    }
+    bool drawing = enCharRegTP && (enOneDrawing || enTwoDrawing);
+    JTAnchoredTapResult result = JTAnchoredTapUpdate(&state, contacts, count, timestamp,
+        clickSpeed, stvt / 10, drawing ? charRegIndexRingDistance : INFINITY,
+        external, enHanded != 0, slope);
+    if (result.began) JTOneFixTapClickSuppressionBegin(&oneFixTapClickSuppression);
+    if (result.ended) JTOneFixTapClickSuppressionEnd(&oneFixTapClickSuppression, monotonicTimeNanos());
+    if (result.direction == JTOneFixTapDirectionLeft) dispatchCommand(@"One-Fix Left-Tap", TRACKPAD);
+    if (result.direction == JTOneFixTapDirectionRight) dispatchCommand(@"One-Fix Right-Tap", TRACKPAD);
 }
-
 
 static void gestureTrackpadSwipeThreeFingers(const Finger *data, int nFingers) {
     static float startx[3], starty[3];
@@ -2596,7 +2487,28 @@ static void gestureTrackpadAutoScroll(const Finger *data, int nFingers, double t
 
 static int trackpadCallback(MTDeviceRef device, Finger *data, int nFingers, double timestamp, int frame) {
     if (DEBUG && logLevel >= LOG_LEVEL_TRACE) NSLog(@"TrackpadCallback %p", device);
+    static MTDeviceRef previousDevice;
+    static bool builtin, external;
+    static JTMultiFingerGuard guard;
+    if (device != previousDevice || !nFingers) {
+        int family = 0;
+        MTDeviceGetFamilyID(device, &family);
+        builtin = familyIsBuiltinTrackpad(family) || (MTDeviceIsBuiltIn && MTDeviceIsBuiltIn(device));
+        external = !builtin && (familyIsMagicTrackpad(family) || MTDeviceIsBuiltIn);
+        if (device != previousDevice) {
+            guard = (JTMultiFingerGuard){0};
+            gestureTrackpadOneFixOneTap(NULL, 0, timestamp, external, 0);
+        }
+        previousDevice = device;
+    }
+    // x is mirrored later for left-handed gestures. Keep the external pad's
+    // chosen slope relative to its physical surface for either hand.
+    double slope = external ? (enHanded ? -externalTapSlope : externalTapSlope) : 1;
     trackpadNFingers = nFingers;
+    if (!enAll || !enTPAll) {
+        atomic_store(&trackpadClickContacts, 0);
+        guard = (JTMultiFingerGuard){0};
+    }
     JTThreeFingerDragPolicyUpdate(&nativeThreeFingerDragPolicy,
                                   nativeThreeFingerDragProtection != 0,
                                   nFingers);
@@ -2639,6 +2551,21 @@ static int trackpadCallback(MTDeviceRef device, Finger *data, int nFingers, doub
                 data[i--] = data[--nFingers];
             }
         }
+
+        bool guarded = builtin && builtinPalmGuard;
+        bool rejected = false;
+        if (guarded) {
+            float outer = 1, next = 1;
+            for (int i = 0; i < nFingers; i++) {
+                float x = enHanded ? 1 - data[i].px : data[i].px;
+                if (x < outer) { next = outer; outer = x; }
+                else if (x < next) next = x;
+            }
+            rejected = JTMultiFingerGuardUpdate(&guard, nFingers, outer, next, timestamp);
+        } else {
+            guard = (JTMultiFingerGuard){0};
+        }
+        int touchingCount = nFingers;
 
         // detect thumb & palm resting
         int cl, cli, tl, tli;
@@ -2704,25 +2631,32 @@ static int trackpadCallback(MTDeviceRef device, Finger *data, int nFingers, doub
             }
         }
 
+        if (guarded && touchingCount >= 3 && touchingCount != nFingers) {
+            guard.rejected = rejected = true;
+        }
+        atomic_store(&trackpadClickContacts, rejected ? 0 : nFingers);
         if (enHanded)
             for (int i = 0; i < nFingers; i++)
                 data[i].px = 1 - data[i].px;
 
-        if (!gestureTrackpadMoveResize(data, nFingers, timestamp)) {
+        bool movingWindow = gestureTrackpadMoveResize(data, nFingers, timestamp);
+        if (movingWindow || isTrackpadRecognizing)
+            gestureTrackpadOneFixOneTap(NULL, 0, timestamp, external, slope);
+        if (!movingWindow) {
             if (!isTrackpadRecognizing) {
                 gestureTrackpadEdgeVolumeScrub(data, nFingers, timestamp);
                 gestureTrackpadAutoScroll(data, nFingers, timestamp);
 
-                gestureTrackpadOneFixOneTap(data, nFingers, timestamp);
+                gestureTrackpadOneFixOneTap(data, nFingers, timestamp, external, slope);
 
-                gestureTrackpadThreeFingerTap(data, nFingers, timestamp);
+                gestureTrackpadThreeFingerTap(data, nFingers, timestamp, rejected);
 
                 gestureTrackpadOneFixTwoSlide(data, nFingers, timestamp);
                 gestureTrackpadChangeSpace(data, nFingers);
 
                 gestureTrackpadTab4(data, nFingers, timestamp, 0);
                 gestureTrackpadTab4(data, nFingers, timestamp, 1);
-                gestureTrackpadFourFingerTap(data, nFingers, timestamp);
+                gestureTrackpadFourFingerTap(data, nFingers, timestamp, rejected);
                 trackpadTab4Triggered = FALSE;
 
                 gestureTrackpadSwipeThreeFingers(data, nFingers);
@@ -3549,6 +3483,9 @@ static uint64_t monotonicTimeNanos(void) {
 }
 
 static CGEventRef CGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
+    // A click dispatched by a mapped tap must pass through its own tap-to-click suppression.
+    if (event && CGEventGetIntegerValueField(event, kCGEventSourceUserData) == jtClickActionTag)
+        return event;
     if (logLevel >= LOG_LEVEL_DEBUG &&
         (type == kCGEventLeftMouseDown || type == kCGEventLeftMouseUp ||
          type == kCGEventRightMouseDown || type == kCGEventRightMouseUp)) {
@@ -3649,11 +3586,11 @@ static CGEventRef CGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEve
         if (middleClickFlag) {
             gesture = @"Middle Click";
             device = MAGICMOUSE;
-        } else if (trackpadNFingers == 3 && !nativeThreeFingerDragProtection) {
+        } else if (atomic_load(&trackpadClickContacts) == 3 && !nativeThreeFingerDragProtection) {
             trackpadClicked = 1;
             gesture = @"Three-Finger Click";
             device = TRACKPAD;
-        } else if (trackpadNFingers == 4) {
+        } else if (atomic_load(&trackpadClickContacts) == 4) {
             trackpadClicked = 1;
             gesture = @"Four-Finger Click";
             device = TRACKPAD;

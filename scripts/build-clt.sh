@@ -64,6 +64,7 @@ compile_app() {
 
     # The controller and retained legacy engine use manual reference counting.
     for source in \
+        "$repo_root/prefpane/GesturePreviewView.m" \
         "$repo_root/modern/engine/JTEngineController.m" \
         "$repo_root/jitouch/Jitouch/Gesture.m" \
         "$repo_root/jitouch/Jitouch/JTCloseStrategy.m" \
@@ -125,6 +126,9 @@ compile_app() {
     cp "$repo_root/jitouch/logosmall.png" "$repo_root/jitouch/logosmall@2x.png" "$resources/"
     cp "$repo_root/jitouch/logosmalloff.png" "$repo_root/jitouch/logosmalloff@2x.png" "$resources/"
     cp "$repo_root/jitouch/move.png" "$repo_root/jitouch/resize.png" "$repo_root/jitouch/tab.png" "$resources/"
+    cp -R "$repo_root"/modern/settings/Resources/*.lproj "$resources/"
+    # File Provider may attach FinderInfo to new bundles under Documents.
+    xattr -d com.apple.FinderInfo "$app" 2>/dev/null || true
     # Give personal ad-hoc builds a stable designated requirement.  Without an
     # explicit requirement, codesign falls back to the binary's CDHash, so every
     # rebuild looks like a different application to macOS privacy controls.

@@ -69,7 +69,7 @@ int main(void) {
     Assert(sessionCount == 4,
            "Command-Tab session delivery has a full four-stroke lifecycle");
     Assert(session[0].keyCode == 55 && session[0].keyDown &&
-               session[0].flags == kCGEventFlagMaskCommand,
+               (session[0].flags & kCGEventFlagMaskCommand) != 0,
            "Command is pressed before Tab");
     Assert(session[1].keyCode == 48 && session[1].keyDown &&
                session[2].keyCode == 48 && !session[2].keyDown,
@@ -77,6 +77,32 @@ int main(void) {
     Assert(session[3].keyCode == 55 && !session[3].keyDown &&
                session[3].flags == 0,
            "Command is explicitly released after Tab");
+
+    CGKeyCode leftOption[] = {58};
+    size_t optionBackslash = JTKeyboardEventBuildOrderedPlan(42,
+        kCGEventFlagMaskAlternate, JTKeyboardEventDeliveryUserSession, leftOption, 1,
+        session, JT_KEYBOARD_EVENT_MAX_CHORD_STROKES);
+    Assert(optionBackslash == 4 && session[0].keyCode == 58 && session[0].keyDown &&
+           session[1].keyCode == 42 && session[1].keyDown &&
+           session[2].keyCode == 42 && !session[2].keyDown &&
+           session[3].keyCode == 58 && !session[3].keyDown && !session[3].flags,
+           "left Option and backslash have a complete ordered lifecycle");
+    Assert(session[1].flags == (kCGEventFlagMaskAlternate | 0x20) &&
+           session[1].flags == session[2].flags,
+           "both backslash edges carry left Option, never right Option");
+    CGKeyCode recorded[] = {61, 59};
+    size_t voiceCount = JTKeyboardEventBuildOrderedPlan(49,
+        kCGEventFlagMaskAlternate | kCGEventFlagMaskControl,
+        JTKeyboardEventDeliveryUserSession, recorded, 2, session,
+        JT_KEYBOARD_EVENT_MAX_CHORD_STROKES);
+    Assert(voiceCount == 6 && session[0].keyCode == 61 && session[1].keyCode == 59 &&
+           session[2].keyCode == 49 && session[3].keyCode == 49 &&
+           session[4].keyCode == 59 && session[5].keyCode == 61 && !session[5].flags,
+           "right Option then Control then Space releases in reverse order");
+    CGEventRef modifier = JTKeyboardEventCreate(61, true, session[0].flags);
+    Assert(CGEventGetType(modifier) == kCGEventFlagsChanged &&
+           (CGEventGetFlags(modifier) & 0x40), "listeners see a right Option flags change");
+    CFRelease(modifier);
 
     CGEventFlags screenshotFlags = JTKeyboardEventModifierFlags(
         true, true, false, true);

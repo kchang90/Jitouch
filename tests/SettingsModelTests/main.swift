@@ -39,6 +39,18 @@ MainActor.assumeIsolated {
     let store = JTSettingsStore(preferencesAppID: domain, backupDirectoryURL: backups)
     let model = SettingsModel(store: store, engine: JTEngineController())
 
+    for kind in DeviceKind.allCases {
+        let device: Int32 = kind == .magicMouse ? 1 : 0
+        let preview = GesturePreviewView(device: device)!
+        for gesture in kind.gestureCatalog {
+            preview.create(gesture, forDevice: device)
+            check(preview.hasAnimation == (gesture != "All Unassigned Gestures"),
+                  "preview coverage: \(kind) / \(gesture)")
+        }
+        preview.create("unknown legacy gesture", forDevice: device)
+        check(!preview.hasAnimation, "unknown gestures safely clear the preview")
+    }
+
     let groups = model.groups(for: .trackpad)
     check(groups.map(\.application) == [allApplicationsName, "Safari"],
           "All Applications is listed first, then apps alphabetically")

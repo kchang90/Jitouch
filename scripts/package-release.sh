@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds, verifies and zips Jitouch Modern.app for a GitHub release.
+# Builds and verifies the ZIP and drag-to-install disk image for a release.
 
 set -euo pipefail
 
@@ -15,5 +15,13 @@ rm -f "$archive"
 # ditto keeps the code signature and bundle metadata intact.
 ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
 
-printf 'packaged %s\n' "$archive"
-shasum -a 256 "$archive"
+stage="$(mktemp -d "${TMPDIR:-/tmp}/jitouch-release.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+ditto -x -k "$archive" "$stage/disk"
+ln -s /Applications "$stage/disk/Applications"
+codesign --verify --deep --strict "$stage/disk/Jitouch Modern.app"
+image="$build_root/Jitouch-Modern-$version-arm64.dmg"
+hdiutil create -quiet -format UDZO -fs HFS+ -volname "Jitouch Modern $version" \
+    -srcfolder "$stage/disk" "$stage/installer.dmg"
+mv -f "$stage/installer.dmg" "$image"
+shasum -a 256 "$archive" "$image"

@@ -31,10 +31,13 @@ typedef struct {
     NSString *ges;
     int device;
     int lastI;
+    double accumT, accumLen;
+    float lastX, lastY;
 }
 
 - (id)initWithDevice:(int)aDevice;
 - (void)create:(NSString*)gesture forDevice:(int)aDevice;
+@property (nonatomic, readonly) BOOL hasAnimation;
 - (void)startTimer;
 - (void)stopTimer;
 

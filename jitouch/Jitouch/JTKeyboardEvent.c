@@ -2,21 +2,7 @@
 
 #include <stddef.h>
 
-typedef struct {
-    CGEventFlags flag;
-    CGKeyCode keyCode;
-} JTModifierKey;
-
-/*
- * Left-side modifier virtual key codes from the macOS keyboard layout. Their
- * order is stable and the reverse order is used for release.
- */
-static const JTModifierKey kModifierKeys[] = {
-    { kCGEventFlagMaskControl, 59 },
-    { kCGEventFlagMaskAlternate, 58 },
-    { kCGEventFlagMaskShift, 56 },
-    { kCGEventFlagMaskCommand, 55 },
-};
+#include "JTModifierKeys.h"
 
 CGEventFlags JTKeyboardEventModifierFlags(bool shiftDown,
                                           bool controlDown,
@@ -34,7 +20,10 @@ CGEventRef JTKeyboardEventCreate(CGKeyCode keyCode,
                                  bool keyDown,
                                  CGEventFlags flags) {
     CGEventRef event = CGEventCreateKeyboardEvent(NULL, keyCode, keyDown);
-    if (event != NULL) CGEventSetFlags(event, flags);
+    if (event != NULL) {
+        if (JTModifierForCode(keyCode)) CGEventSetType(event, kCGEventFlagsChanged);
+        CGEventSetFlags(event, flags);
+    }
     return event;
 }
 
@@ -53,51 +42,48 @@ size_t JTKeyboardEventBuildStrokePlan(
     JTKeyboardEventDelivery delivery,
     JTKeyboardEventStroke *strokes,
     size_t capacity) {
-    size_t modifierCount = 0;
+    return JTKeyboardEventBuildOrderedPlan(keyCode, flags, delivery, NULL, 0, strokes, capacity);
+}
+
+size_t JTKeyboardEventBuildOrderedPlan(
+    CGKeyCode keyCode, CGEventFlags flags, JTKeyboardEventDelivery delivery,
+    const CGKeyCode *order, size_t length,
+    JTKeyboardEventStroke *strokes, size_t capacity) {
+    const JTModifierKey *keys[JT_MODIFIER_COUNT];
+    size_t modifiers = 0;
+    CGEventFlags sides = 0, families = 0;
     if (delivery == JTKeyboardEventDeliveryUserSession) {
-        for (size_t i = 0;
-             i < sizeof(kModifierKeys) / sizeof(kModifierKeys[0]); i++) {
-            if ((flags & kModifierKeys[i].flag) != 0) modifierCount++;
+        for (size_t i = 0; order && i < length; i++) {
+            const JTModifierKey *key = JTModifierForCode(order[i]);
+            if (key && (flags & key->family) && !(sides & key->side)) {
+                keys[modifiers++] = key;
+                sides |= key->side;
+                families |= key->family;
+            }
+        }
+        // Old assignments only have aggregate flags. Use their side bits
+        // when present, otherwise the first (left) key in each family.
+        for (size_t i = 0; i < JT_MODIFIER_COUNT; i += 2) {
+            const JTModifierKey *left = &JTModifiers[i], *right = left + 1;
+            if (!(flags & left->family) || (families & left->family)) continue;
+            keys[modifiers++] = flags & right->side ? right : left;
         }
     }
-
-    size_t required = 2 + modifierCount * 2;
-    if (strokes == NULL || capacity < required) return required;
-
+    size_t required = 2 + modifiers * 2;
+    if (!strokes || capacity < required) return required;
     size_t count = 0;
-    CGEventFlags activeFlags = 0;
-    if (delivery == JTKeyboardEventDeliveryUserSession) {
-        for (size_t i = 0;
-             i < sizeof(kModifierKeys) / sizeof(kModifierKeys[0]); i++) {
-            if ((flags & kModifierKeys[i].flag) == 0) continue;
-            activeFlags |= kModifierKeys[i].flag;
-            strokes[count++] = (JTKeyboardEventStroke) {
-                kModifierKeys[i].keyCode, true, activeFlags
-            };
-        }
-    } else {
-        activeFlags = flags;
+    CGEventFlags active = delivery == JTKeyboardEventDeliveryUserSession ? 0 : flags;
+    for (size_t i = 0; i < modifiers; i++) {
+        active |= keys[i]->family | keys[i]->side;
+        strokes[count++] = (JTKeyboardEventStroke){ keys[i]->code, true, active };
     }
-
-    strokes[count++] = (JTKeyboardEventStroke) {
-        keyCode, true, activeFlags
-    };
-    strokes[count++] = (JTKeyboardEventStroke) {
-        keyCode, false, activeFlags
-    };
-
-    if (delivery == JTKeyboardEventDeliveryUserSession) {
-        for (size_t i = sizeof(kModifierKeys) / sizeof(kModifierKeys[0]);
-             i > 0; i--) {
-            const JTModifierKey modifier = kModifierKeys[i - 1];
-            if ((flags & modifier.flag) == 0) continue;
-            activeFlags &= ~modifier.flag;
-            strokes[count++] = (JTKeyboardEventStroke) {
-                modifier.keyCode, false, activeFlags
-            };
-        }
+    strokes[count++] = (JTKeyboardEventStroke){ keyCode, true, active };
+    strokes[count++] = (JTKeyboardEventStroke){ keyCode, false, active };
+    for (size_t i = modifiers; i > 0; i--) {
+        active = 0;
+        for (size_t j = 0; j + 1 < i; j++) active |= keys[j]->family | keys[j]->side;
+        strokes[count++] = (JTKeyboardEventStroke){ keys[i-1]->code, false, active };
     }
-
     return count;
 }
 
@@ -110,6 +96,6 @@ void JTKeyboardEventPost(CGEventRef event,
     if (resolvedPID > 0) {
         CGEventPostToPid(resolvedPID, event);
     } else {
-        CGEventPost(kCGSessionEventTap, event);
+        CGEventPost(kCGHIDEventTap, event);
     }
 }

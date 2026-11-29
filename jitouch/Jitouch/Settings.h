@@ -32,6 +32,8 @@ typedef enum log_level_t : int {
 //Trackpad
 extern int enTPAll;
 extern int enHanded;
+extern int builtinPalmGuard;
+extern double externalTapSlope;
 extern int nativeThreeFingerDragProtection;
 
 //Magic Mouse

@@ -179,7 +179,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                                                 error:&serializationError];
     if (data == nil) {
         [self failWithCode:JTSettingsStoreErrorInvalidStructure
-               description:serializationError.localizedDescription ?: @"Settings are not a valid property list."
+               description:serializationError.localizedDescription ?: NSLocalizedString(@"Settings are not a valid property list.", nil)
                      error:error];
         return nil;
     }
@@ -193,7 +193,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
 - (BOOL)validateGestureCommand:(id)value path:(NSString *)path error:(NSError **)error {
     if (![value isKindOfClass:NSDictionary.class]) {
         return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                      description:[NSString stringWithFormat:@"%@ must be a dictionary.", path]
+                      description:[NSString stringWithFormat:NSLocalizedString(@"%@ must be a dictionary.", nil), path]
                             error:error];
     }
     NSDictionary *command = value;
@@ -201,21 +201,21 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         id field = command[key];
         if (![field isKindOfClass:NSString.class] || [field length] == 0) {
             return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                          description:[NSString stringWithFormat:@"%@.%@ must be a non-empty string.", path, key]
+                          description:[NSString stringWithFormat:NSLocalizedString(@"%@.%@ must be a non-empty string.", nil), path, key]
                                 error:error];
         }
     }
     for (NSString *key in @[@"IsAction", @"ModifierFlags", @"KeyCode", @"Enable"]) {
         if (![command[key] isKindOfClass:NSNumber.class]) {
             return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                          description:[NSString stringWithFormat:@"%@.%@ must be a number.", path, key]
+                          description:[NSString stringWithFormat:NSLocalizedString(@"%@.%@ must be a number.", nil), path, key]
                                 error:error];
         }
     }
     NSInteger keyCode = [command[@"KeyCode"] integerValue];
     if (keyCode < 0 || keyCode > 127) {
         return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                      description:[NSString stringWithFormat:@"%@.KeyCode must be between 0 and 127.", path]
+                      description:[NSString stringWithFormat:NSLocalizedString(@"%@.KeyCode must be between 0 and 127.", nil), path]
                             error:error];
     }
     return YES;
@@ -224,7 +224,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
 - (BOOL)validateCommandApplication:(id)value path:(NSString *)path error:(NSError **)error {
     if (![value isKindOfClass:NSDictionary.class]) {
         return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                      description:[NSString stringWithFormat:@"%@ must be a dictionary.", path]
+                      description:[NSString stringWithFormat:NSLocalizedString(@"%@ must be a dictionary.", nil), path]
                             error:error];
     }
     NSDictionary *application = value;
@@ -233,7 +233,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         ![application[@"Path"] isKindOfClass:NSString.class] ||
         ![application[@"Gestures"] isKindOfClass:NSArray.class]) {
         return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                      description:[NSString stringWithFormat:@"%@ requires Application, Path, and Gestures fields.", path]
+                      description:[NSString stringWithFormat:NSLocalizedString(@"%@ requires Application, Path, and Gestures fields.", nil), path]
                             error:error];
     }
     NSArray *gestures = application[@"Gestures"];
@@ -251,7 +251,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                      error:(NSError **)error {
     if (![candidate isKindOfClass:NSDictionary.class]) {
         return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                      description:@"The settings root must be a dictionary."
+                      description:NSLocalizedString(@"The settings root must be a dictionary.", nil)
                             error:error];
     }
     for (NSString *key in @[JTTrackpadCommandsKey, JTMagicMouseCommandsKey, JTRecognitionCommandsKey]) {
@@ -259,7 +259,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         if (applications == nil) continue;
         if (![applications isKindOfClass:NSArray.class]) {
             return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                          description:[NSString stringWithFormat:@"%@ must be an array.", key]
+                          description:[NSString stringWithFormat:NSLocalizedString(@"%@ must be an array.", nil), key]
                                 error:error];
         }
         for (NSUInteger index = 0; index < [applications count]; index++) {
@@ -282,7 +282,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         if (![applications[index][@"Application"] isEqualToString:applicationName]) continue;
         if (foundIndex != NSNotFound) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateApplication
-                          description:@"Multiple legacy application entries have that name; edit by index or resolve them explicitly."
+                          description:NSLocalizedString(@"Multiple legacy application entries have that name; edit by index or resolve them explicitly.", nil)
                                 error:error];
         }
         foundIndex = index;
@@ -300,7 +300,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         if (![gestures[index][@"Gesture"] isEqualToString:gestureName]) continue;
         if (foundIndex != NSNotFound) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateGesture
-                          description:@"Multiple legacy gesture entries have that name; edit by index or resolve them explicitly."
+                          description:NSLocalizedString(@"Multiple legacy gesture entries have that name; edit by index or resolve them explicitly.", nil)
                                 error:error];
         }
         foundIndex = index;
@@ -313,7 +313,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                                       error:(NSError **)error {
     JTCommandCollection collection;
     if (!JTCollectionForKey(key, &collection)) {
-        [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection key." error:error];
+        [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection key.", nil) error:error];
         return nil;
     }
     return [self commandApplicationsForCollection:collection error:error];
@@ -323,7 +323,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                                                          error:(NSError **)error {
     NSString *key = JTKeyForCollection(collection);
     if (key == nil) {
-        [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection." error:error];
+        [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection.", nil) error:error];
         return nil;
     }
     NSDictionary *settingsSnapshot = [self allSettings];
@@ -339,12 +339,12 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSArray *applications = [self commandApplicationsForCollection:collection error:error];
     if (applications == nil) return nil;
     if (applicationIndex >= applications.count) {
-        [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
         return nil;
     }
     NSArray *gestures = applications[applicationIndex][@"Gestures"];
     if (gestureIndex >= gestures.count) {
-        [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Gesture index is out of range." error:error];
+        [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Gesture index is out of range.", nil) error:error];
         return nil;
     }
     return gestures[gestureIndex];
@@ -355,7 +355,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                              error:(NSError **)error {
     NSString *key = JTKeyForCollection(collection);
     if (key == nil) {
-        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection." error:error];
+        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection.", nil) error:error];
     }
     NSMutableDictionary *candidate = [self detachedPropertyList:[self allSettings] mutable:YES error:error];
     if (candidate == nil) return NO;
@@ -368,7 +368,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                                    attributes:nil
                                                         error:&directoryError]) {
         return [self failWithCode:JTSettingsStoreErrorBackupFailed
-                      description:directoryError.localizedDescription ?: @"Could not create the settings backup directory."
+                      description:directoryError.localizedDescription ?: NSLocalizedString(@"Could not create the settings backup directory.", nil)
                             error:error];
     }
     NSString *filename = [NSString stringWithFormat:@"com.jitouch.Jitouch-%@-%@.plist",
@@ -381,7 +381,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                                                      error:&backupError];
     if (backupData == nil || ![backupData writeToURL:backupURL options:NSDataWritingAtomic error:&backupError]) {
         return [self failWithCode:JTSettingsStoreErrorBackupFailed
-                      description:backupError.localizedDescription ?: @"Could not back up settings."
+                      description:backupError.localizedDescription ?: NSLocalizedString(@"Could not back up settings.", nil)
                             error:error];
     }
     self.lastBackupURL = backupURL;
@@ -389,7 +389,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     CFStringRef appID = (__bridge CFStringRef)self.preferencesAppID;
     CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFArrayRef)applications, appID);
     if (!CFPreferencesAppSynchronize(appID)) {
-        return [self failWithCode:JTSettingsStoreErrorWriteFailed description:@"Could not synchronize preferences." error:error];
+        return [self failWithCode:JTSettingsStoreErrorWriteFailed description:NSLocalizedString(@"Could not synchronize preferences.", nil) error:error];
     }
     [self publishSettings:[self allSettings]];
     return YES;
@@ -404,7 +404,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     for (NSDictionary *existing in applications) {
         if ([existing[@"Application"] isEqualToString:application[@"Application"]]) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateApplication
-                          description:@"An application with that name already exists."
+                          description:NSLocalizedString(@"An application with that name already exists.", nil)
                                 error:error];
         }
     }
@@ -420,13 +420,13 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
     if (applicationIndex >= applications.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
     }
     for (NSUInteger index = 0; index < applications.count; index++) {
         if (index != applicationIndex &&
             [applications[index][@"Application"] isEqualToString:application[@"Application"]]) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateApplication
-                          description:@"An application with that name already exists."
+                          description:NSLocalizedString(@"An application with that name already exists.", nil)
                                 error:error];
         }
     }
@@ -440,7 +440,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
     if (applicationIndex >= applications.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
     }
     [applications removeObjectAtIndex:applicationIndex];
     return [self writeCommandApplications:applications collection:collection error:error];
@@ -454,14 +454,14 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
     if (applicationIndex >= applications.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
     }
     NSMutableDictionary *application = [applications[applicationIndex] mutableCopy];
     NSMutableArray *gestures = [application[@"Gestures"] mutableCopy];
     for (NSDictionary *existing in gestures) {
         if ([existing[@"Gesture"] isEqualToString:command[@"Gesture"]]) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateGesture
-                          description:@"A gesture with that name already exists in the application."
+                          description:NSLocalizedString(@"A gesture with that name already exists in the application.", nil)
                                 error:error];
         }
     }
@@ -480,17 +480,17 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
     if (applicationIndex >= applications.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
     }
     NSMutableDictionary *application = [applications[applicationIndex] mutableCopy];
     NSMutableArray *gestures = [application[@"Gestures"] mutableCopy];
     if (gestureIndex >= gestures.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Gesture index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Gesture index is out of range.", nil) error:error];
     }
     for (NSUInteger index = 0; index < gestures.count; index++) {
         if (index != gestureIndex && [gestures[index][@"Gesture"] isEqualToString:command[@"Gesture"]]) {
             return [self failWithCode:JTSettingsStoreErrorDuplicateGesture
-                          description:@"A gesture with that name already exists in the application."
+                          description:NSLocalizedString(@"A gesture with that name already exists in the application.", nil)
                                 error:error];
         }
     }
@@ -507,12 +507,12 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
     if (applicationIndex >= applications.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Application index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Application index is out of range.", nil) error:error];
     }
     NSMutableDictionary *application = [applications[applicationIndex] mutableCopy];
     NSMutableArray *gestures = [application[@"Gestures"] mutableCopy];
     if (gestureIndex >= gestures.count) {
-        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:@"Gesture index is out of range." error:error];
+        return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange description:NSLocalizedString(@"Gesture index is out of range.", nil) error:error];
     }
     [gestures removeObjectAtIndex:gestureIndex];
     application[@"Gestures"] = gestures;
@@ -528,13 +528,13 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                  error:(NSError **)error {
     JTCommandCollection collection;
     if (!JTCollectionForKey(key, &collection)) {
-        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection key." error:error];
+        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection key.", nil) error:error];
     }
     if (applicationName.length == 0 || path == nil ||
         ![self validateGestureCommand:command path:@"Gesture" error:error]) {
         if (applicationName.length == 0 || path == nil) {
             return [self failWithCode:JTSettingsStoreErrorInvalidStructure
-                          description:@"Application must be non-empty and Path must be a string."
+                          description:NSLocalizedString(@"Application must be non-empty and Path must be a string.", nil)
                                 error:error];
         }
         return NO;
@@ -561,7 +561,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                         index:&conflictingIndex error:error]) return NO;
             if (conflictingIndex != NSNotFound && conflictingIndex != gestureIndex) {
                 return [self failWithCode:JTSettingsStoreErrorDuplicateGesture
-                              description:@"A gesture with the new name already exists in the application."
+                              description:NSLocalizedString(@"A gesture with the new name already exists in the application.", nil)
                                     error:error];
             }
         }
@@ -582,7 +582,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                                error:(NSError **)error {
     JTCommandCollection collection;
     if (!JTCollectionForKey(key, &collection)) {
-        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection key." error:error];
+        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection key.", nil) error:error];
     }
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
@@ -602,7 +602,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         }
     }
     return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange
-                  description:@"The application or gesture does not exist."
+                  description:NSLocalizedString(@"The application or gesture does not exist.", nil)
                         error:error];
 }
 
@@ -613,7 +613,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
                       error:(NSError **)error {
     JTCommandCollection collection;
     if (!JTCollectionForKey(key, &collection)) {
-        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:@"Unknown command collection key." error:error];
+        return [self failWithCode:JTSettingsStoreErrorInvalidCollection description:NSLocalizedString(@"Unknown command collection key.", nil) error:error];
     }
     NSMutableArray *applications = [[self commandApplicationsForCollection:collection error:error] mutableCopy];
     if (applications == nil) return NO;
@@ -635,7 +635,7 @@ static BOOL JTCollectionForKey(NSString *key, JTCommandCollection *collection) {
         }
     }
     return [self failWithCode:JTSettingsStoreErrorIndexOutOfRange
-                  description:@"The application or gesture does not exist."
+                  description:NSLocalizedString(@"The application or gesture does not exist.", nil)
                         error:error];
 }
 

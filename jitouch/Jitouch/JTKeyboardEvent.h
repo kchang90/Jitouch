@@ -30,7 +30,7 @@ typedef struct {
     CGEventFlags flags;
 } JTKeyboardEventStroke;
 
-#define JT_KEYBOARD_EVENT_MAX_CHORD_STROKES 10
+#define JT_KEYBOARD_EVENT_MAX_CHORD_STROKES 18
 
 CGEventFlags JTKeyboardEventModifierFlags(bool shiftDown,
                                           bool controlDown,
@@ -62,6 +62,11 @@ size_t JTKeyboardEventBuildStrokePlan(
     JTKeyboardEventDelivery delivery,
     JTKeyboardEventStroke *strokes,
     size_t capacity);
+
+size_t JTKeyboardEventBuildOrderedPlan(
+    CGKeyCode keyCode, CGEventFlags flags, JTKeyboardEventDelivery delivery,
+    const CGKeyCode *order, size_t length,
+    JTKeyboardEventStroke *strokes, size_t capacity);
 
 void JTKeyboardEventPost(CGEventRef event,
                          JTKeyboardEventDelivery delivery,

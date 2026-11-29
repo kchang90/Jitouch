@@ -57,6 +57,25 @@ int main(void) {
         Assert(field.hasRecordedShortcut,
                @"recording callback leaves the shortcut available for saving");
 
+        // Focused AppKit fallback (also exercises recorder state without posting live events).
+        NSEventModifierFlags option = NSEventModifierFlagOption | 0x40; // right Option
+        NSEventModifierFlags both = option | NSEventModifierFlagControl | 0x01;
+        NSEvent *(^stroke)(NSEventType, NSEventModifierFlags, unsigned short) =
+            ^NSEvent *(NSEventType type, NSEventModifierFlags flags, unsigned short code) {
+                return [NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:flags
+                                       timestamp:0 windowNumber:0 context:nil characters:@" "
+                     charactersIgnoringModifiers:@" " isARepeat:NO keyCode:code];
+            };
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, option, 61)];
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, both, 59)];
+        [field keyDown:stroke(NSEventTypeKeyDown, both, 49)];
+        Assert([field.modifierKeyOrder isEqual:@[@61, @59]] && field.keyCode == 49,
+               @"recording retains the order and side of the physical keys");
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, option, 59)];
+        [field keyDown:stroke(NSEventTypeKeyDown, option, 49)];
+        Assert([field.modifierKeyOrder isEqual:@[@61]],
+               @"a released modifier is not part of the next chord");
+
         NSLog(@"PASS: %lu shortcut-recorder assertions", (unsigned long)assertions);
     }
     return 0;

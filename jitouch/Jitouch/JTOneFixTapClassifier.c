@@ -40,7 +40,7 @@ bool JTOneFixTapClassifierAddSample(JTOneFixTapClassifier *classifier,
                                     int secondContactID,
                                     float secondX,
                                     float secondY,
-                                    bool leftHanded) {
+                                    bool leftHanded, double slope) {
     if (classifier == NULL || classifier->invalid ||
         classifier->fixedContactID < 0 || classifier->tappingContactID < 0 ||
         !isfinite(firstX) || !isfinite(firstY) ||
@@ -74,7 +74,9 @@ bool JTOneFixTapClassifierAddSample(JTOneFixTapClassifier *classifier,
      * projected onto the user's hand axis, but it is accumulated while both
      * contacts are present instead of recomputed from a drifting release.
      */
-    double projection = (fixedX + fixedY) - (tappingX + tappingY);
+    // On an external pad the user can align the decision axis to their
+    // posture. A horizontal axis ignores finger length and vertical stagger.
+    double projection = ((fixedX - tappingX) + slope * (fixedY - tappingY)) / fmax(1.0, fabs(slope));
     if (leftHanded) projection = -projection;
     if (projection > kMaximumSampleProjection) {
         projection = kMaximumSampleProjection;
@@ -105,4 +107,69 @@ JTOneFixTapDirection JTOneFixTapClassifierDirection(
     }
     return mean > 0.0 ? JTOneFixTapDirectionLeft
                       : JTOneFixTapDirectionRight;
+}
+
+enum { AwaitAnchor, AnchorDown, TrackingPair, RejectPair };
+
+static double distanceSquared(JTTapContact a, JTTapContact b) {
+    double dx = a.x - b.x, dy = a.y - b.y;
+    return dx * dx + dy * dy;
+}
+
+JTAnchoredTapResult JTAnchoredTapUpdate(JTAnchoredTap *state, const JTTapContact *contacts,
+    int count, double time, double tapDuration, float sizeThreshold, float drawingLimit,
+    bool external, bool leftHanded, double slope) {
+    JTAnchoredTapResult result = {0};
+    if (count != 2) {
+        result.ended = state->owned;
+        bool sameAnchor = count == 1 && state->phase != AwaitAnchor &&
+                          contacts[0].id == state->anchorID;
+        if (sameAnchor && state->phase == TrackingPair && state->owned &&
+            time - state->pairTime <= tapDuration)
+            result.direction = JTOneFixTapClassifierDirection(&state->direction);
+
+        state->owned = false;
+        state->phase = count == 1 ? AnchorDown : AwaitAnchor;
+        if (count == 1 && !sameAnchor) {
+            state->anchorTime = time;
+            state->anchorID = contacts[0].id;
+        }
+        return result;
+    }
+    if (state->phase != AnchorDown && state->phase != TrackingPair) return result;
+    int index = contacts[0].id == state->anchorID ? 0 : 1;
+    JTTapContact anchor = contacts[index], tap = contacts[1 - index];
+    if (state->phase == AnchorDown) {
+        double minimumRest = external ? 0.020 : 0.060;
+        if (anchor.id != state->anchorID || time - state->anchorTime < minimumRest ||
+            distanceSquared(anchor, tap) >= 0.15 || fabs(anchor.x - tap.x) > drawingLimit ||
+            !JTOneFixTapClassifierBegin(&state->direction, anchor.id, tap.id)) {
+            state->phase = RejectPair;
+            return result;
+        }
+        state->anchorStart = anchor;
+        state->tapStart = tap;
+        state->pairTime = time;
+        state->phase = TrackingPair;
+    }
+    if (time - state->pairTime > tapDuration ||
+        distanceSquared(anchor, state->anchorStart) > 0.001 ||
+        distanceSquared(tap, state->tapStart) > 0.001 ||
+        !JTOneFixTapClassifierAddSample(&state->direction, anchor.id, anchor.x, anchor.y,
+                                        tap.id, tap.x, tap.y, leftHanded, slope)) {
+        state->phase = RejectPair;
+        result.ended = state->owned;
+        state->owned = false;
+        return result;
+    }
+    // A small ring-finger contact can stay below the pressure/area threshold
+    // throughout a tap. Require repeated stationary samples in that case.
+    bool stableLightTap = external && state->direction.sampleCount >= 2 &&
+                          tap.size > 0 && JTOneFixTapClassifierDirection(&state->direction)
+                                               != JTOneFixTapDirectionAmbiguous;
+    if (!state->owned && (tap.size > sizeThreshold || stableLightTap)) {
+        state->owned = true;
+        result.began = true;
+    }
+    return result;
 }

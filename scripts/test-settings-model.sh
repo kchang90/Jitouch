@@ -12,11 +12,15 @@ common=(-arch arm64 -isysroot "$sdk" -mmacosx-version-min=13.0 -fobjc-arc
         -I "$repo_root/modern/settings" -I "$repo_root/modern/engine")
 
 for source in \
+    "$repo_root/modern/settings/JTShortcutRecorderField.m" \
     "$repo_root/modern/settings/JTSettingsStore.m" \
     "$repo_root/modern/settings/JTThreeFingerGestureSafety.m" \
     "$repo_root/tests/support/JTEngineControllerStub.m"; do
     "$clang" "${common[@]}" -c "$source" -o "$test_build/$(basename "${source%.m}").o"
 done
+
+"$clang" -arch arm64 -isysroot "$sdk" -mmacosx-version-min=13.0 -fno-objc-arc \
+    -c "$repo_root/prefpane/GesturePreviewView.m" -o "$test_build/GesturePreviewView.o"
 
 "$swiftc" -target arm64-apple-macos13.0 -sdk "$sdk" -swift-version 5 \
     -import-objc-header "$repo_root/modern/settings/ui/JTSwiftBridge.h" \

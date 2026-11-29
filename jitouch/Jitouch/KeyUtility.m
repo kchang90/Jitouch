@@ -7,6 +7,8 @@
 
 #import "KeyUtility.h"
 #import "JTKeyboardEvent.h"
+#import "JTCommandDispatchPolicy.h"
+#import <time.h>
 #import <Carbon/Carbon.h>
 
 // to suppress "'CGPostKeyboardEvent' is deprecated" warnings
@@ -19,18 +21,30 @@ static CGKeyCode a[128];
 static void PostKeyboardPair(CGKeyCode keyCode,
                              CGEventFlags flags,
                              JTKeyboardEventDelivery delivery,
-                             pid_t targetPID) {
+                             pid_t targetPID, const CGKeyCode *order, size_t length, BOOL pace) {
     JTKeyboardEventStroke strokes[JT_KEYBOARD_EVENT_MAX_CHORD_STROKES];
-    size_t count = JTKeyboardEventBuildStrokePlan(
-        keyCode, flags, delivery, strokes,
+    size_t count = JTKeyboardEventBuildOrderedPlan(
+        keyCode, flags, delivery, order, length, strokes,
         JT_KEYBOARD_EVENT_MAX_CHORD_STROKES);
     if (count > JT_KEYBOARD_EVENT_MAX_CHORD_STROKES) return;
 
+    CGEventRef events[JT_KEYBOARD_EVENT_MAX_CHORD_STROKES];
     for (size_t i = 0; i < count; i++) {
-        CGEventRef event = JTKeyboardEventCreate(
-            strokes[i].keyCode, strokes[i].keyDown, strokes[i].flags);
-        JTKeyboardEventPost(event, delivery, targetPID);
-        if (event != NULL) CFRelease(event);
+        events[i] = JTKeyboardEventCreate(strokes[i].keyCode, strokes[i].keyDown, strokes[i].flags);
+        if (!events[i]) {
+            while (i > 0) CFRelease(events[--i]);
+            return;
+        }
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (pace && i) {
+            // Give global listeners distinct modifier edges and a brief main-key hold.
+            BOOL releasingKey = !strokes[i].keyDown && strokes[i].keyCode == keyCode;
+            [NSThread sleepForTimeInterval:releasingKey ? 0.045 : 0.012];
+        }
+        CGEventSetTimestamp(events[i], clock_gettime_nsec_np(CLOCK_UPTIME_RAW));
+        JTKeyboardEventPost(events[i], delivery, targetPID);
+        CFRelease(events[i]);
     }
 }
 
@@ -63,6 +77,8 @@ static void languageChanged(CFNotificationCenterRef center, void *observer, CFSt
     if (self) {
         languageChanged(NULL, NULL, NULL, NULL, NULL);
         CFNotificationCenterAddObserver(CFNotificationCenterGetDistributedCenter(), self, languageChanged, kTISNotifySelectedKeyboardInputSourceChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+        shortcutQueue = [[NSOperationQueue alloc] init];
+        shortcutQueue.maxConcurrentOperationCount = 1;
         keyMap = [[NSMutableDictionary alloc] init];
         for (CGKeyCode i = 0; i < 128; i++) {
             [keyMap setObject:[NSNumber numberWithUnsignedInt:i] forKey:[KeyUtility codeToChar:i]];
@@ -75,7 +91,7 @@ static void languageChanged(CFNotificationCenterRef center, void *observer, CFSt
     if (code >= 128) return;
     CGEventFlags flags = JTKeyboardEventModifierFlags(shft, ctrl, alt, cmd);
     PostKeyboardPair(a[code], flags,
-                     JTKeyboardEventDeliveryUserSession, 0);
+                     JTKeyboardEventDeliveryUserSession, 0, NULL, 0, NO);
 }
 
 - (void) simulateKey:(NSString *)key ShftDown:(BOOL)shft CtrlDown:(BOOL)ctrl AltDown:(BOOL)alt CmdDown:(BOOL)cmd {
@@ -90,13 +106,46 @@ static void languageChanged(CFNotificationCenterRef center, void *observer, CFSt
     JTKeyboardEventDelivery delivery = targetPID > 0
         ? JTKeyboardEventDeliveryTargetApplication
         : JTKeyboardEventDeliveryUserSession;
-    PostKeyboardPair(a[code], flags, delivery, targetPID);
+    PostKeyboardPair(a[code], flags, delivery, targetPID, NULL, 0, NO);
 }
 
 - (void)simulateKey:(NSString *)key ShftDown:(BOOL)shft CtrlDown:(BOOL)ctrl AltDown:(BOOL)alt CmdDown:(BOOL)cmd targetPID:(pid_t)targetPID {
     CGKeyCode km = [(NSNumber *)[keyMap objectForKey:key] unsignedIntValue];
     [self simulateKeyCode:km ShftDown:shft CtrlDown:ctrl AltDown:alt
                   CmdDown:cmd targetPID:targetPID];
+}
+
+static void PostRecordedKey(CGKeyCode code, CGEventFlags flags, NSArray *order, BOOL pace) {
+    if (code >= 128) return;
+    CGKeyCode keys[8];
+    size_t count = 0;
+    if ([order isKindOfClass:[NSArray class]]) {
+        for (id value in order) {
+            if (count == 8) break;
+            if ([value isKindOfClass:[NSNumber class]] && [value unsignedIntegerValue] < 128)
+                keys[count++] = [value unsignedShortValue];
+        }
+    }
+    PostKeyboardPair(code, flags, JTKeyboardEventDeliveryUserSession, 0, keys, count, pace);
+}
+
+- (void)sendRecordedKey:(CGKeyCode)code flags:(CGEventFlags)flags modifierOrder:(NSArray *)order global:(BOOL)global {
+    if (!global) {
+        PostRecordedKey(code, flags, order, NO);
+        return;
+    }
+    if (shortcutQueue.operationCount >= JT_COMMAND_DISPATCH_MAX_PENDING) return;
+    CFTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+    [shortcutQueue addOperationWithBlock:^{
+        if (NSProcessInfo.processInfo.systemUptime - start <= JT_COMMAND_DISPATCH_MAX_AGE_SECONDS)
+            PostRecordedKey(code, flags, order, YES);
+    }];
+}
+
+- (void)finishRecordedShortcuts {
+    [shortcutQueue cancelAllOperations];
+    // An already-started chord must post all key-up events before shutdown.
+    [shortcutQueue waitUntilAllOperationsAreFinished];
 }
 
 - (void)simulateSpecialKey:(int)key {
@@ -236,6 +285,13 @@ static void languageChanged(CFNotificationCenterRef center, void *observer, CFSt
         }
     }
     return chr;
+}
+
+- (void)dealloc {
+    CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDistributedCenter(), self);
+    [shortcutQueue release];
+    [keyMap release];
+    [super dealloc];
 }
 
 @end

@@ -89,17 +89,18 @@ struct AssignmentEditor: View {
     @StateObject private var installed = InstalledApplications.shared
     @StateObject private var recorder = ShortcutRecorderBox()
 
-    @State private var application: AppChoice = .all
-    @State private var extraApps: [AppChoice] = []
-    @State private var gesture = ""
-    @State private var action: ActionChoice = .builtIn("-")
-    @State private var filePath = ""
-    @State private var urlText = ""
-    @State private var enabled = true
-    @State private var validationMessage: String?
-    @State private var confirmingReplace = false
-    @State private var confirmingDelete = false
-    @State private var loaded = false
+    @ViewState private var application: AppChoice = .all
+    @ViewState private var extraApps: [AppChoice] = []
+    @ViewState private var gesture = ""
+    @ViewState private var action: ActionChoice = .builtIn("-")
+    @ViewState private var filePath = ""
+    @ViewState private var urlText = ""
+    @ViewState private var keepShortcutFocus = true
+    @ViewState private var enabled = true
+    @ViewState private var validationMessage: String?
+    @ViewState private var confirmingReplace = false
+    @ViewState private var confirmingDelete = false
+    @ViewState private var loaded = false
 
     private var isNew: Bool { original == nil }
     private var requiredAction: String? { AssignmentRules.requiredAction(for: gesture, kind: kind) }
@@ -136,9 +137,9 @@ struct AssignmentEditor: View {
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color.accentColor.gradient))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isNew ? "New Assignment" : "Edit Assignment")
+                    Text(jtText(isNew ? "New Assignment" : "Edit Assignment"))
                         .font(.headline)
-                    Text("\(kind.title) · \(application == .other ? allApplicationsName : application.name)")
+                    Text("\(kind.title) · \(applicationTitle(application == .other ? allApplicationsName : application.name))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -150,7 +151,7 @@ struct AssignmentEditor: View {
             Form {
                 Section {
                     Picker("Application", selection: $application) {
-                        Label(allApplicationsName, systemImage: "square.grid.2x2").tag(AppChoice.all)
+                        Label(applicationTitle(allApplicationsName), systemImage: "square.grid.2x2").tag(AppChoice.all)
                         Divider()
                         ForEach(applicationOptions, id: \.self) { choice in
                             Text(choice.name).tag(choice)
@@ -161,10 +162,17 @@ struct AssignmentEditor: View {
                     .disabled(!isNew)
                     Picker("Gesture", selection: $gesture) {
                         ForEach(gestureOptions, id: \.self) { name in
-                            Label(name, systemImage: AssignmentRules.symbol(for: name, kind: kind)).tag(name)
+                            Label(jtText(name), systemImage: AssignmentRules.symbol(for: name, kind: kind)).tag(name)
                         }
                     }
                     .disabled(requiredAction != nil && !isNew)
+                    if kind.hasPreview(gesture) {
+                        HStack {
+                            Spacer()
+                            GestureDemo(gesture: gesture, kind: kind, model: model)
+                            Spacer()
+                        }
+                    }
                 }
 
                 Section {
@@ -185,10 +193,11 @@ struct AssignmentEditor: View {
                             ShortcutRecorderView(field: recorder.field)
                                 .frame(width: 180, height: 22)
                         }
+                        Toggle("Keep current window focused", isOn: $keepShortcutFocus)
                     case .file:
                         LabeledContent("File") {
                             HStack {
-                                Text(filePath.isEmpty ? "None" : (filePath as NSString).lastPathComponent)
+                                Text(filePath.isEmpty ? jtText("None") : (filePath as NSString).lastPathComponent)
                                     .foregroundStyle(filePath.isEmpty ? .secondary : .primary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -230,7 +239,7 @@ struct AssignmentEditor: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(isNew ? "Add" : "Save", action: save)
+                Button(jtText(isNew ? "Add" : "Save"), action: save)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(16)
@@ -250,7 +259,7 @@ struct AssignmentEditor: View {
             Button("Replace", role: .destructive) { commit(replacingDuplicate: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(application.name) already has an assignment for \(gesture).")
+            Text(String(format: jtText("%@ already has an assignment for %@."), applicationTitle(application.name), jtText(gesture)))
         }
     }
 
@@ -276,6 +285,8 @@ struct AssignmentEditor: View {
         let isAction = (command["IsAction"] as? NSNumber)?.boolValue ?? false
         if !isAction {
             action = .shortcut
+            keepShortcutFocus = (command["KeepShortcutFocus"] as? Bool) ?? false
+            recorder.field.modifierKeyOrder = command["ModifierKeyOrder"] as? [NSNumber] ?? []
             recorder.field.setModifierFlags(
                 (command["ModifierFlags"] as? NSNumber)?.uintValue ?? 0,
                 keyCode: CGKeyCode((command["KeyCode"] as? NSNumber)?.uint16Value ?? 0))
@@ -295,7 +306,7 @@ struct AssignmentEditor: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Choose App"
+        panel.prompt = jtText("Choose App")
         guard panel.runModal() == .OK, let url = panel.url,
               Bundle(url: url)?.bundleIdentifier?.isEmpty == false else {
             application = .all
@@ -332,7 +343,7 @@ struct AssignmentEditor: View {
     }
 
     private func fail(_ message: String) {
-        validationMessage = message
+        validationMessage = jtText(message)
     }
 
     private func duplicate() -> Assignment? {
@@ -348,9 +359,13 @@ struct AssignmentEditor: View {
         command.removeValue(forKey: "OpenFilePath")
         command.removeValue(forKey: "OpenURL")
         let chosen = requiredAction.map(ActionChoice.builtIn) ?? action
+        command.removeValue(forKey: "KeepShortcutFocus")
+        command.removeValue(forKey: "ModifierKeyOrder")
         switch chosen {
         case .shortcut:
+            command["KeepShortcutFocus"] = keepShortcutFocus
             let field = recorder.field
+            if !field.modifierKeyOrder.isEmpty { command["ModifierKeyOrder"] = field.modifierKeyOrder }
             let hadShortcut = original.map { !(($0.command["IsAction"] as? NSNumber)?.boolValue ?? false) } ?? false
             if !field.hasRecordedShortcut && !hadShortcut {
                 fail("Click the shortcut field and press the key combination to use.")
@@ -361,7 +376,7 @@ struct AssignmentEditor: View {
                     fail("That key can't be stored in the Jitouch shortcut format.")
                     return nil
                 }
-                command["Command"] = field.stringValue
+                command["Command"] = field.shortcutDescription
                 command["ModifierFlags"] = NSNumber(value: field.modifierFlags)
                 command["KeyCode"] = NSNumber(value: field.keyCode)
             }

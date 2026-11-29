@@ -57,7 +57,7 @@
         }
         CGContextStrokePath(context);
 
-        [[NSString stringWithUTF8String:hintText]
+        [NSLocalizedString([NSString stringWithUTF8String:hintText], nil)
          drawAtPoint:CGPointMake(minX, minY - 70.0)
          withAttributes:@{
                           NSFontAttributeName: [NSFont systemFontOfSize:40.0],

@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+// Select the property wrapper explicitly. The macOS 27 SDK also exports a
+// State macro whose plugin is absent in Command Line Tools-only installs.
+typealias ViewState<Value> = SwiftUI.State<Value>
+
 enum SettingsPane: String, CaseIterable, Identifiable {
     case general
     case trackpad
@@ -11,10 +15,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: return "General"
-        case .trackpad: return "Trackpad"
-        case .magicMouse: return "Magic Mouse"
-        case .drawing: return "Drawing"
+        case .general: return jtText("General")
+        case .trackpad: return jtText("Trackpad")
+        case .magicMouse: return jtText("Magic Mouse")
+        case .drawing: return jtText("Drawing")
         }
     }
 
@@ -238,18 +242,18 @@ struct CommittingSlider: View {
     let minimumLabel: String
     let maximumLabel: String
     let commit: (Double) -> Void
-    @State private var draft: Double?
+    @ViewState private var draft: Double?
 
     var body: some View {
         Slider(
             value: Binding(get: { draft ?? value }, set: { draft = $0 }),
             in: range, step: step
         ) {
-            Text(title)
+            Text(jtText(title))
         } minimumValueLabel: {
-            Text(minimumLabel).font(.caption).foregroundStyle(.secondary)
+            Text(jtText(minimumLabel)).font(.caption).foregroundStyle(.secondary)
         } maximumValueLabel: {
-            Text(maximumLabel).font(.caption).foregroundStyle(.secondary)
+            Text(jtText(maximumLabel)).font(.caption).foregroundStyle(.secondary)
         } onEditingChanged: { editing in
             if !editing, let final = draft {
                 commit(final)
@@ -264,9 +268,9 @@ struct CommittingSlider: View {
 struct DevicePane: View {
     @ObservedObject var model: SettingsModel
     let kind: DeviceKind
-    @State private var search = ""
-    @State private var editing: EditorRequest?
-    @State private var confirmingProtectionOff = false
+    @ViewState private var search = ""
+    @ViewState private var editing: EditorRequest?
+    @ViewState private var confirmingProtectionOff = false
 
     var body: some View {
         Form {
@@ -309,10 +313,18 @@ struct DevicePane: View {
                 Toggle("Trackpad gestures", isOn: model.boolBinding("enTPAll", default: true))
                 Group {
                     Picker("Hand", selection: model.integerBinding("Handed", default: 0)) {
-                        Text("Right").tag(0)
-                        Text("Left").tag(1)
+                        Text("Right hand").tag(0)
+                        Text("Left hand").tag(1)
                     }
                     .pickerStyle(.segmented)
+                    Toggle("Reject accidental multi-finger touches on the built-in trackpad",
+                           isOn: model.boolBinding("BuiltinPalmGuard", default: true))
+                    let oldAngle = 45 * max(-1, min(1, model.integer("ExternalTapAxis", default: 0)))
+                    let angle = model.integerBinding("ExternalTapAngle", default: oldAngle)
+                    Stepper(value: angle, in: -75...75, step: 5) {
+                        Text(String(format: jtText("Magic Trackpad tap angle: %d°"), angle.wrappedValue))
+                        Text("Set the line between your fingers. Positive angles rise to the right; negative angles fall to the right.")
+                    }
                     Toggle(isOn: Binding(
                         get: { model.dragProtectionOn },
                         set: { on in
@@ -334,8 +346,8 @@ struct DevicePane: View {
             Section {
                 Toggle("Magic Mouse gestures", isOn: model.boolBinding("enMMAll", default: true))
                 Picker("Hand", selection: model.integerBinding("MMHanded", default: 0)) {
-                    Text("Right").tag(0)
-                    Text("Left").tag(1)
+                    Text("Right hand").tag(0)
+                    Text("Left hand").tag(1)
                 }
                 .pickerStyle(.segmented)
                 .disabled(!model.bool("enMMAll", default: true))
@@ -365,7 +377,7 @@ struct AssignmentSections: View {
     let kind: DeviceKind
     let search: String
     let edit: (Assignment) -> Void
-    @State private var pendingDelete: Assignment?
+    @ViewState private var pendingDelete: Assignment?
 
     private var filteredGroups: [AssignmentGroup] {
         let query = search.trimmingCharacters(in: .whitespaces)
@@ -374,6 +386,8 @@ struct AssignmentSections: View {
             var filtered = group
             filtered.assignments = group.assignments.filter {
                 $0.gesture.localizedCaseInsensitiveContains(query) ||
+                    jtText($0.gesture).localizedCaseInsensitiveContains(query) ||
+                    applicationTitle(group.application).localizedCaseInsensitiveContains(query) ||
                     AssignmentRules.describe(command: $0.command).localizedCaseInsensitiveContains(query) ||
                     group.application.localizedCaseInsensitiveContains(query)
             }
@@ -385,7 +399,7 @@ struct AssignmentSections: View {
         let groups = filteredGroups
         if groups.isEmpty {
             Section {
-                Text(search.isEmpty ? "No gestures assigned yet. Click + to add one." : "No matching gestures.")
+                Text(jtText(search.isEmpty ? "No gestures assigned yet. Click + to add one." : "No matching gestures."))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 12)
@@ -410,7 +424,7 @@ struct AssignmentSections: View {
         ) { assignment in
             Button("Delete", role: .destructive) { model.delete(assignment, kind: kind) }
         } message: { assignment in
-            Text("\(assignment.application) — \(assignment.gesture)")
+            Text("\(applicationTitle(assignment.application)) — \(jtText(assignment.gesture))")
         }
     }
 }
@@ -429,7 +443,7 @@ struct ApplicationHeader: View {
                     .resizable()
                     .frame(width: 16, height: 16)
             }
-            Text(name)
+            Text(applicationTitle(name))
         }
     }
 }
@@ -441,25 +455,37 @@ struct AssignmentRow: View {
     let edit: (Assignment) -> Void
     let delete: () -> Void
 
+    @ViewState private var showingDemo = false
+
     private var warning: String? {
         if AssignmentRules.isBlockedByDragProtection(assignment.gesture, kind: kind,
                                                      protectionOn: model.dragProtectionOn) {
-            return "Paused by three-finger drag protection"
+            return jtText("Paused by three-finger drag protection")
         }
         if AssignmentRules.requiresAllApplications(assignment.gesture, kind: kind) &&
             assignment.application != allApplicationsName {
-            return "Works only under All Applications"
+            return jtText("Works only under All Applications")
         }
         return nil
     }
 
     var body: some View {
         HStack(spacing: 10) {
-            GestureGlyph(gesture: assignment.gesture, kind: kind)
-                .foregroundStyle(assignment.isEnabled ? Color.accentColor : Color.secondary)
-                .frame(width: 22)
+            if kind.hasPreview(assignment.gesture) {
+                Button { showingDemo.toggle() } label: {
+                    GestureGlyph(gesture: assignment.gesture, kind: kind)
+                        .frame(width: 22)
+                }
+                .buttonStyle(.borderless)
+                .help("Preview gesture")
+                .popover(isPresented: $showingDemo) {
+                    GestureDemo(gesture: assignment.gesture, kind: kind, model: model).padding()
+                }
+            } else {
+                GestureGlyph(gesture: assignment.gesture, kind: kind).frame(width: 22)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(assignment.gesture)
+                Text(jtText(assignment.gesture))
                 if let warning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)

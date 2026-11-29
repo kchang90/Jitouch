@@ -1,13 +1,7 @@
 #import "JTShortcutRecorderField.h"
+#import "../../jitouch/Jitouch/JTModifierKeys.h"
 
 #import <ApplicationServices/ApplicationServices.h>
-
-static NSUInteger JTDeviceIndependentCGFlags(NSEventModifierFlags flags) {
-    return flags & (NSEventModifierFlagShift |
-                    NSEventModifierFlagControl |
-                    NSEventModifierFlagOption |
-                    NSEventModifierFlagCommand);
-}
 
 static NSUInteger JTDeviceIndependentRawCGFlags(CGEventFlags flags) {
     return flags & (kCGEventFlagMaskShift |
@@ -34,20 +28,12 @@ static NSString *JTKeyName(CGKeyCode keyCode) {
             @98:@"F7", @100:@"F8", @101:@"F9", @109:@"F10", @103:@"F11", @111:@"F12",
         };
     });
-    return names[@(keyCode)] ?: [NSString stringWithFormat:@"Key %u", keyCode];
-}
-
-static NSString *JTShortcutDescription(NSUInteger flags, CGKeyCode keyCode) {
-    NSMutableString *value = [NSMutableString string];
-    if (flags & kCGEventFlagMaskControl) [value appendString:@"⌃"];
-    if (flags & kCGEventFlagMaskAlternate) [value appendString:@"⌥"];
-    if (flags & kCGEventFlagMaskShift) [value appendString:@"⇧"];
-    if (flags & kCGEventFlagMaskCommand) [value appendString:@"⌘"];
-    [value appendString:JTKeyName(keyCode)];
-    return value;
+    return names[@(keyCode)] ?: [NSString stringWithFormat:NSLocalizedString(@"Key %u", nil), keyCode];
 }
 
 @interface JTShortcutRecorderField ()
+@property(nonatomic, strong) NSMutableArray<NSNumber *> *heldModifiers;
+- (void)observeModifier:(CGKeyCode)code flags:(CGEventFlags)flags;
 @property(nonatomic, assign) CFMachPortRef shortcutEventTap;
 @property(nonatomic, assign) CFRunLoopSourceRef shortcutEventTapSource;
 - (void)startShortcutEventTap;
@@ -65,11 +51,17 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
         if (field.shortcutEventTap != NULL) CGEventTapEnable(field.shortcutEventTap, true);
         return event;
     }
-    if (type != kCGEventKeyDown || field.window.firstResponder != field) return event;
+    if (!field.window.isKeyWindow || field.window.firstResponder != field) return event;
+    if (type == kCGEventFlagsChanged) {
+        [field observeModifier:(CGKeyCode)CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode)
+                         flags:CGEventGetFlags(event)];
+        return event;
+    }
+    if (type != kCGEventKeyDown) return event;
 
     CGKeyCode keyCode = (CGKeyCode)CGEventGetIntegerValueField(event,
                                                                kCGKeyboardEventKeycode);
-    NSUInteger flags = JTDeviceIndependentRawCGFlags(CGEventGetFlags(event));
+    NSUInteger flags = CGEventGetFlags(event);
     [field captureKeyCode:keyCode modifierFlags:flags];
 
     // System-reserved combinations such as Control-Down are consumed here so
@@ -81,16 +73,64 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
 
 @synthesize hasRecordedShortcut = _hasRecordedShortcut;
 
+NSString *JTShortcutTitle(NSUInteger modifierFlags, CGKeyCode keyCode, NSArray<NSNumber *> *order) {
+    CGEventFlags flags = modifierFlags;
+    NSMutableString *value = [NSMutableString string];
+    NSArray *symbols = @[@"⌃", @"⌥", @"⇧", @"⌘"];
+    for (NSNumber *number in order) {
+        if (![number isKindOfClass:NSNumber.class]) continue;
+        const JTModifierKey *key = JTModifierForCode(number.unsignedShortValue);
+        if (!key || !(modifierFlags & key->family)) continue;
+        size_t index = (size_t)(key - JTModifiers);
+        NSString *side = index % 2 ? NSLocalizedStringWithDefaultValue(@"modifier.right", nil, NSBundle.mainBundle, @"R", nil) : NSLocalizedStringWithDefaultValue(@"modifier.left", nil, NSBundle.mainBundle, @"L", nil);
+        [value appendFormat:@"%@%@ ", side, symbols[index / 2]];
+        flags &= ~key->family;
+    }
+    for (size_t i = 0; i < JT_MODIFIER_COUNT; i += 2) {
+        if (flags & JTModifiers[i].family) [value appendString:symbols[i / 2]];
+    }
+    [value appendString:JTKeyName(keyCode)];
+    return value;
+}
+
+- (NSString *)shortcutDescription {
+    return JTShortcutTitle(self.modifierFlags, self.keyCode, self.modifierKeyOrder);
+}
+
+- (void)observeModifier:(CGKeyCode)code flags:(CGEventFlags)flags {
+    const JTModifierKey *key = JTModifierForCode(code);
+    if (!key) return;
+    [self.heldModifiers removeObject:@(code)];
+    if (flags & key->side) [self.heldModifiers addObject:@(code)];
+}
+
+- (void)flagsChanged:(NSEvent *)event {
+    if (!self.shortcutEventTap) [self observeModifier:event.keyCode flags:(CGEventFlags)event.modifierFlags];
+    [super flagsChanged:event];
+}
+
 - (void)captureEvent:(NSEvent *)event {
     [self captureKeyCode:event.keyCode
-           modifierFlags:JTDeviceIndependentCGFlags(event.modifierFlags)];
+           modifierFlags:event.modifierFlags];
 }
 
 - (void)captureKeyCode:(CGKeyCode)keyCode modifierFlags:(NSUInteger)modifierFlags {
-    self.modifierFlags = modifierFlags;
+    NSMutableArray *order = [NSMutableArray array];
+    for (NSNumber *code in self.heldModifiers) {
+        const JTModifierKey *key = JTModifierForCode(code.unsignedShortValue);
+        if (key && (modifierFlags & key->family)) [order addObject:code];
+    }
+    // Recover side information even if a modifier was held before focusing the field.
+    for (size_t i = 0; i < JT_MODIFIER_COUNT; i++) {
+        NSNumber *code = @(JTModifiers[i].code);
+        if ((modifierFlags & JTModifiers[i].side) && ![order containsObject:code])
+            [order addObject:code];
+    }
+    self.modifierKeyOrder = order;
+    self.modifierFlags = JTDeviceIndependentRawCGFlags((CGEventFlags)modifierFlags);
     _keyCode = keyCode;
     _hasRecordedShortcut = YES;
-    self.stringValue = JTShortcutDescription(self.modifierFlags, self.keyCode);
+    self.stringValue = self.shortcutDescription;
     if (self.recordingHandler != nil) {
         self.recordingHandler(self);
     }
@@ -102,11 +142,13 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
 - (instancetype)initWithFrame:(NSRect)frameRect {
     self = [super initWithFrame:frameRect];
     if (self) {
+        _heldModifiers = [NSMutableArray array];
+        _modifierKeyOrder = @[];
         self.editable = NO;
         self.selectable = NO;
         self.bordered = YES;
         self.alignment = NSTextAlignmentCenter;
-        self.placeholderString = @"Click, then press a shortcut";
+        self.placeholderString = NSLocalizedString(@"Click, then press a shortcut", nil);
         self.focusRingType = NSFocusRingTypeExterior;
     }
     return self;
@@ -116,7 +158,8 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
 - (BOOL)becomeFirstResponder {
     BOOL became = [super becomeFirstResponder];
     if (became) {
-        self.stringValue = @"Type shortcut…";
+        self.stringValue = NSLocalizedString(@"Type shortcut…", nil);
+        [self.heldModifiers removeAllObjects];
         [self startShortcutEventTap];
     }
     return became;
@@ -126,7 +169,7 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
     if (resigned) {
         [self stopShortcutEventTap];
         self.stringValue = self.hasRecordedShortcut
-            ? JTShortcutDescription(self.modifierFlags, self.keyCode)
+            ? self.shortcutDescription
             : @"";
     }
     return resigned;
@@ -134,7 +177,7 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
 
 - (void)startShortcutEventTap {
     if (self.shortcutEventTap != NULL) return;
-    CGEventMask mask = CGEventMaskBit(kCGEventKeyDown);
+    CGEventMask mask = CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventFlagsChanged);
     CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap,
                                         kCGHeadInsertEventTap,
                                         kCGEventTapOptionDefault,
@@ -198,14 +241,14 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
     // silently normalize them away.
     _modifierFlags = modifierFlags;
     if (_hasRecordedShortcut) {
-        self.stringValue = JTShortcutDescription(_modifierFlags, self.keyCode);
+        self.stringValue = self.shortcutDescription;
     }
 }
 
 - (void)setKeyCode:(CGKeyCode)keyCode {
     _keyCode = keyCode;
     if (_hasRecordedShortcut) {
-        self.stringValue = JTShortcutDescription(self.modifierFlags, _keyCode);
+        self.stringValue = self.shortcutDescription;
     }
 }
 
@@ -213,12 +256,13 @@ static CGEventRef JTShortcutRecorderEventTapCallback(CGEventTapProxy proxy,
     _modifierFlags = modifierFlags;
     _keyCode = keyCode;
     _hasRecordedShortcut = YES;
-    self.stringValue = JTShortcutDescription(_modifierFlags, _keyCode);
+    self.stringValue = self.shortcutDescription;
 }
 
 - (void)clearShortcut {
     _modifierFlags = 0;
     _keyCode = 0;
+    self.modifierKeyOrder = @[];
     _hasRecordedShortcut = NO;
     self.stringValue = @"";
 }
