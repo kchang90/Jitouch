@@ -142,7 +142,45 @@ static void PostRecordedKey(CGKeyCode code, CGEventFlags flags, NSArray *order, 
     }];
 }
 
+// Prepare every release before posting the first down. A short physical press
+// must still deliver both edges even when the UI queue is busy.
+- (BOOL)beginHeldShortcut:(NSDictionary *)binding {
+    [self endHeldShortcut];
+    CGKeyCode code = [binding[@"KeyCode"] unsignedShortValue], order[8];
+    if (code >= 128) return NO;
+    size_t n = 0;
+    if ([binding[@"ModifierKeyOrder"] isKindOfClass:NSArray.class])
+        for (id item in binding[@"ModifierKeyOrder"]) {
+            if (n == 8) break;
+            if ([item isKindOfClass:NSNumber.class]) order[n++] = [item unsignedShortValue];
+        }
+    JTKeyboardEventStroke plan[JT_KEYBOARD_EVENT_MAX_CHORD_STROKES];
+    size_t total = JTKeyboardEventBuildOrderedPlan(code, [binding[@"ModifierFlags"] unsignedLongLongValue],
+        JTKeyboardEventDeliveryUserSession, order, n, plan, JT_KEYBOARD_EVENT_MAX_CHORD_STROKES);
+    if (!total) return NO;
+    NSMutableArray *press = [NSMutableArray array], *release = [NSMutableArray array];
+    for (size_t i = 0; i < total; ++i) {
+        CGEventRef e = JTKeyboardEventCreate(plan[i].keyCode, plan[i].keyDown, plan[i].flags);
+        if (!e) return NO;
+        [(plan[i].keyDown ? press : release) addObject:(id)e];
+        CFRelease(e);
+    }
+    heldReleaseEvents = [release copy];
+    for (id e in press) JTKeyboardEventPost((CGEventRef)e, JTKeyboardEventDeliveryUserSession, 0);
+    return YES;
+}
+
+- (void)endHeldShortcut {
+    for (id e in heldReleaseEvents) {
+        CGEventSetTimestamp((CGEventRef)e, clock_gettime_nsec_np(CLOCK_UPTIME_RAW));
+        JTKeyboardEventPost((CGEventRef)e, JTKeyboardEventDeliveryUserSession, 0);
+    }
+    [heldReleaseEvents release];
+    heldReleaseEvents = nil;
+}
+
 - (void)finishRecordedShortcuts {
+    [self endHeldShortcut];
     [shortcutQueue cancelAllOperations];
     // An already-started chord must post all key-up events before shutdown.
     [shortcutQueue waitUntilAllOperationsAreFinished];

@@ -45,6 +45,7 @@ int main(void) {
         NSDictionary *first = SettingsFixture(@"First", @YES);
         NSDictionary *second = SettingsFixture(@"Second", @NO);
         [Settings loadSettings2:first];
+        Assert(!builtinPalmGuard, @"additional palm guard is opt-in");
         Assert(nativeThreeFingerDragProtection == 1,
                @"native drag protection loads enabled");
         [Settings loadSettings2:second];

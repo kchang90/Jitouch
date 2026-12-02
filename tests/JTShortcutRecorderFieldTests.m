@@ -76,6 +76,17 @@ int main(void) {
         Assert([field.modifierKeyOrder isEqual:@[@61]],
                @"a released modifier is not part of the next chord");
 
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, 0, 61)];
+        Assert(field.keyCode == 49, @"releasing a chord modifier keeps the recorded chord");
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, NSEventModifierFlagFunction, 63)];
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, 0, 63)];
+        Assert(field.keyCode == 63 && field.modifierFlags == 0 && !field.modifierKeyOrder.count,
+               @"Fn alone records on release");
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, option, 61)];
+        [field flagsChanged:stroke(NSEventTypeFlagsChanged, 0, 61)];
+        Assert(field.keyCode == 61 && [field.shortcutDescription containsString:@"Option"],
+               @"right Option alone stays sided");
+
         NSLog(@"PASS: %lu shortcut-recorder assertions", (unsigned long)assertions);
     }
     return 0;

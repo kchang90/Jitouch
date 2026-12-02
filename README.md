@@ -2,12 +2,12 @@
 
 **语言 / Language:** [简体中文](README.zh-Hans.md) · [English](README.md)
 
-适用于 Apple 芯片 Mac 的触控板与妙控鼠标手势工具。可用手势切换窗口、执行快捷键等；设置界面会按系统语言显示中文或英文。当前版本为 **2.84.0**。查看[完整中文说明](README.zh-Hans.md)，或从 [Release 下载 DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) / [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip)。
+适用于 Apple 芯片 Mac 的触控板与妙控鼠标手势工具。可用手势切换窗口、执行快捷键等；设置界面会按系统语言显示中文或英文。当前版本为 **2.85.0**。查看[完整中文说明](README.zh-Hans.md)，或从 [Release 下载 DMG 安装包](https://github.com/kchang90/Jitouch/releases/download/v2.85.0/Jitouch-Modern-2.85.0-arm64.dmg) / [App 压缩包](https://github.com/kchang90/Jitouch/releases/download/v2.85.0/Jitouch-Modern-2.85.0-arm64-app.zip)。
 
 **More gestures for your Mac.** Use your MacBook trackpad, Magic Trackpad or
 Magic Mouse to switch browser tabs, manage windows and run commands with one hand.
 
-**Version 2.84.0** follows the macOS preferred language (Simplified Chinese, Traditional Chinese or English, with English as the fallback). It restores gesture previews and updates shortcut playback, accidental-touch rejection and external trackpad settings. [Release notes and examples](CHANGELOG.md)
+**Version 2.85.0** follows the macOS preferred language (Simplified Chinese, Traditional Chinese or English, with English as the fallback). Review the last three minutes of gesture activations, practice assignments in a sample window and bind a click to hold a voice shortcut. [Release notes and examples](CHANGELOG.en.md)
 
 ## What the original Jitouch does
 
@@ -53,20 +53,29 @@ gesture engine and existing preferences while rebuilding the settings app:
   Jitouch, so your gestures are already set up.
 - **Emergency stop.** Press ⌃⌥⌘⎋ to pause all gestures at any time.
 
-**In 2.84.0:** the interface follows the Mac’s language, gesture icons play
-previews, recorded shortcuts preserve modifier keys and key order, and new
-trackpad options address accidental touches and light angled taps. See the
-[release notes](CHANGELOG.md) for examples. Built for Apple Silicon Macs with
-macOS 13 or later.
+## Try your gestures
+
+- After an accidental multi-finger gesture on the built-in trackpad, open **Recent gestures** from the menu bar. Find the time, app and action, choose **That was accidental** and confirm. Similar touches will be blocked for that assignment. Extra protection is off by default. Recent events stay in memory for three minutes.
+- Open **Try gestures** in Settings to see which trackpad, mouse or drawing assignment matched. For example, a refresh updates the sample page, and switching tabs changes the selected tab. Use this window to pause or remove a saved rule.
+- For push-to-talk, bind a four-finger click to a single key or chord and enable **Hold key until I release**. On a keyboard without Fn, **Choose key** lets you select the key configured in your input method.
+- If a one-finger hold and right tap misses on a tilted Magic Trackpad, select the assignment in **Try gestures** and choose **Calibrate my tap**.
 
 ## Screenshots
+
+**Recent gestures.** The Safari entry shows which four-finger click closed a tab and where to mark the touch as accidental.
+
+![Recent gestures with the accidental four-finger click in Safari](docs/images/recent-en.png)
+
+**Try gestures.** The checkmark and refresh time show which assignment matched and what it did to the sample page.
+
+![Three-finger tap matched the Refresh assignment](docs/images/practice-en.png)
 
 **Trackpad gestures in English:** browse assignments and choose actions for
 individual gestures. The image shows the Modern settings layout.
 
 ![English trackpad settings and gesture assignments](docs/images/settings-trackpad.png)
 
-**Trackpad gestures in Simplified Chinese:** the current 2.84.0 interface also
+**Trackpad gestures in Simplified Chinese:** the 2.84.0 interface also
 shows accidental-touch protection and the Magic Trackpad tap-angle control.
 
 ![Simplified Chinese trackpad settings with gesture assignments](docs/images/settings-trackpad-zh-Hans.png)
@@ -77,7 +86,7 @@ shows accidental-touch protection and the Magic Trackpad tap-angle control.
 
 ## Install
 
-1. Download the [DMG installer](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64.dmg) or [App ZIP](https://github.com/kchang90/Jitouch/releases/download/v2.84.0/Jitouch-Modern-2.84.0-arm64-app.zip) from the [latest release](https://github.com/kchang90/Jitouch/releases/latest). A macOS `.app` is a folder, so the App download is compressed as a ZIP.
+1. Download the [DMG installer](https://github.com/kchang90/Jitouch/releases/download/v2.85.0/Jitouch-Modern-2.85.0-arm64.dmg) or [App ZIP](https://github.com/kchang90/Jitouch/releases/download/v2.85.0/Jitouch-Modern-2.85.0-arm64-app.zip) from the [latest release](https://github.com/kchang90/Jitouch/releases/latest). A macOS `.app` is a folder, so the App download is compressed as a ZIP.
 2. Open the DMG, or unzip the App ZIP, and drag **Jitouch Modern.app** into your **Applications** folder.
 3. Open it. This build isn't notarized by Apple, so the first time macOS says it
    can't verify the app:

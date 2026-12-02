@@ -21,7 +21,7 @@ CGEventRef JTKeyboardEventCreate(CGKeyCode keyCode,
                                  CGEventFlags flags) {
     CGEventRef event = CGEventCreateKeyboardEvent(NULL, keyCode, keyDown);
     if (event != NULL) {
-        if (JTModifierForCode(keyCode)) CGEventSetType(event, kCGEventFlagsChanged);
+        if (JTModifierForCode(keyCode) || keyCode == kVK_Function) CGEventSetType(event, kCGEventFlagsChanged);
         CGEventSetFlags(event, flags);
     }
     return event;
@@ -77,7 +77,10 @@ size_t JTKeyboardEventBuildOrderedPlan(
         active |= keys[i]->family | keys[i]->side;
         strokes[count++] = (JTKeyboardEventStroke){ keys[i]->code, true, active };
     }
-    strokes[count++] = (JTKeyboardEventStroke){ keyCode, true, active };
+    const JTModifierKey *mainModifier = JTModifierForCode(keyCode);
+    CGEventFlags mainMask = mainModifier ? mainModifier->family | mainModifier->side :
+                            keyCode == kVK_Function ? kCGEventFlagMaskSecondaryFn : 0;
+    strokes[count++] = (JTKeyboardEventStroke){ keyCode, true, active | mainMask };
     strokes[count++] = (JTKeyboardEventStroke){ keyCode, false, active };
     for (size_t i = modifiers; i > 0; i--) {
         active = 0;

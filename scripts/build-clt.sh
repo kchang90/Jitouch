@@ -66,6 +66,7 @@ compile_app() {
     for source in \
         "$repo_root/prefpane/GesturePreviewView.m" \
         "$repo_root/modern/engine/JTEngineController.m" \
+        "$repo_root/jitouch/Jitouch/JTPractice.m" \
         "$repo_root/jitouch/Jitouch/Gesture.m" \
         "$repo_root/jitouch/Jitouch/JTCloseStrategy.m" \
         "$repo_root/jitouch/Jitouch/CursorWindow.m" \

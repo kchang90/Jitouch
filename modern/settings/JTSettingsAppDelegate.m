@@ -85,6 +85,9 @@
                                                    keyEquivalent:@","];
     settingsItem.target = self;
     [menu addItem:settingsItem];
+    NSMenuItem *recent = [menu addItemWithTitle:NSLocalizedString(@"Recent gestures",nil)
+                                        action:@selector(showRecent:) keyEquivalent:@""];
+    recent.target = self;
     [menu addItem:[NSMenuItem separatorItem]];
 
     NSMenuItem *emergencyItem = [[NSMenuItem alloc]
@@ -108,6 +111,12 @@
 
 #pragma mark - Actions
 
+- (void)showRecent:(id)sender {
+    [self showSettings:sender];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSNotificationCenter.defaultCenter postNotificationName:@"JTShowRecent" object:nil];
+    });
+}
 - (void)toggleEnabled:(id)sender {
     (void)sender;
     self.settingsStore.enabled = !self.settingsStore.isEnabled;

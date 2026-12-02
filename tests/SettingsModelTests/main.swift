@@ -51,6 +51,20 @@ MainActor.assumeIsolated {
         check(!preview.hasAnimation, "unknown gestures safely clear the preview")
     }
 
+    var scene = PracticeScene()
+    func preview(_ action: String) {
+        scene.apply(Assignment(id: 0, application: allApplicationsName, path: "",
+                    command: command("Sample", action)), amount: 1, pressed: false)
+    }
+    preview("Refresh")
+    check(scene.refreshed != nil, "refresh updates the test page")
+    preview("New Tab"); check(scene.current == 4, "new tab appears")
+    scene.hoveredTab = 2; preview("Select Tab Above Cursor")
+    check(scene.current == 2, "gesture selects tab under the pointer")
+    preview("Close / Close Tab"); preview("Open Recently Closed Tab")
+    check(scene.current == 2, "closed sample tab can be restored")
+    preview("Copy"); preview("New"); preview("Paste"); preview("Save")
+    check(scene.document.contains("Jitouch") && scene.saved, "document actions share a simulated document")
     let groups = model.groups(for: .trackpad)
     check(groups.map(\.application) == [allApplicationsName, "Safari"],
           "All Applications is listed first, then apps alphabetically")

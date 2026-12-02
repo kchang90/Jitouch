@@ -37,6 +37,7 @@ probe:
 	@BUILD_DIR="$(BUILD_DIR)" ./scripts/build-clt.sh probe
 
 test:
+	@bash ./scripts/test-practice.sh
 	@./scripts/test-settings-store.sh
 	@./scripts/test-shortcut-recorder.sh
 	@./scripts/test-engine-settings.sh

@@ -11,6 +11,7 @@
 @interface KeyUtility : NSObject {
     NSMutableDictionary *keyMap;
     NSOperationQueue *shortcutQueue;
+    NSArray *heldReleaseEvents;
 }
 
 - (void)simulateKeyCode:(CGKeyCode)code ShftDown:(BOOL)shft CtrlDown:(BOOL)ctrl AltDown:(BOOL)alt CmdDown:(BOOL)cmd;
@@ -18,6 +19,8 @@
 - (void)simulateKeyCode:(CGKeyCode)code ShftDown:(BOOL)shft CtrlDown:(BOOL)ctrl AltDown:(BOOL)alt CmdDown:(BOOL)cmd targetPID:(pid_t)targetPID;
 - (void)simulateKey:(NSString *)key ShftDown:(BOOL)shft CtrlDown:(BOOL)ctrl AltDown:(BOOL)alt CmdDown:(BOOL)cmd targetPID:(pid_t)targetPID;
 - (void)sendRecordedKey:(CGKeyCode)code flags:(CGEventFlags)flags modifierOrder:(NSArray *)order global:(BOOL)global;
+- (BOOL)beginHeldShortcut:(NSDictionary *)binding;
+- (void)endHeldShortcut;
 - (void)finishRecordedShortcuts;
 - (void)simulateSpecialKey:(int)key;
 - (CGKeyCode)charToCode:(NSString*) chr;

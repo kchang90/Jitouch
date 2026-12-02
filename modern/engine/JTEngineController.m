@@ -6,6 +6,7 @@
 
 #import "CursorWindow.h"
 #import "Gesture.h"
+#import "JTPractice.h"
 #import "Settings.h"
 
 // Gesture.m imports these declarations from the old JitouchAppDelegate.h.  The
@@ -27,6 +28,8 @@ NSString *const JTEngineStateDidChangeNotification = @"JTEngineStateDidChangeNot
 
 - (void)legacySettingsDidChange:(NSNotification *)notification;
 - (void)applySettingsDictionary:(NSDictionary *)newSettings;
+- (void)workspaceWillSleep:(NSNotification *)notification;
+
 - (void)workspaceDidWake:(NSNotification *)notification;
 - (void)reloadOnMainThread;
 - (BOOL)refreshPermissionsRequestingAccess:(BOOL)requestAccess;
@@ -113,6 +116,8 @@ NSString *const JTEngineStateDidChangeNotification = @"JTEngineStateDidChangeNot
                name:NSWorkspaceDidWakeNotification
              object:nil];
 
+    [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:self
+        selector:@selector(workspaceWillSleep:) name:NSWorkspaceWillSleepNotification object:nil];
     _running = YES;
     [self postStateDidChange];
 }
@@ -184,11 +189,14 @@ NSString *const JTEngineStateDidChangeNotification = @"JTEngineStateDidChangeNot
     if (!_running || newSettings == nil) {
         return;
     }
+    JTPracticeRelease();
     [Settings loadSettings2:newSettings];
     if (!enAll) {
         turnOffGestures();
     }
 }
+
+- (void)workspaceWillSleep:(NSNotification *)notification { JTPracticeRelease(); }
 
 - (void)workspaceDidWake:(NSNotification *)notification {
     (void)notification;

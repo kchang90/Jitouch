@@ -25,6 +25,7 @@
 #import "JTEdgeVolumeScrubPolicy.h"
 #import "JTKeyboardEvent.h"
 #import "JTMultiFingerGuard.h"
+#import "JTPractice.h"
 #import "JTOneFixTapClassifier.h"
 #import "JTOneFixTapClickSuppression.h"
 #import "JTPreviousWindowPolicy.h"
@@ -185,6 +186,36 @@ static int simulating, simulatingByDevice;
 static NSMutableDictionary *sizeHistoryDict;
 
 static KeyUtility *keyUtil;
+// Only the main event-tap run loop owns the physical click and held key.
+static CGEventType heldButtonUp;
+static NSString *practicePress;
+static int practiceDevice;
+void JTPracticeRelease(void) {
+    [keyUtil endHeldShortcut];
+    [practicePress release];
+    practicePress = nil;
+    heldButtonUp = 0;
+}
+void JTPracticeKey(NSDictionary *command, BOOL down) {
+    if (!JTPracticeActive() || !down) { [keyUtil endHeldShortcut]; return; }
+    if (![command[@"Enable"] boolValue] || [command[@"IsAction"] boolValue]) return;
+    if ([command[@"HoldShortcut"] boolValue]) [keyUtil beginHeldShortcut:command];
+    else [keyUtil sendRecordedKey:[command[@"KeyCode"] unsignedShortValue]
+                            flags:[command[@"ModifierFlags"] unsignedLongLongValue]
+                    modifierOrder:command[@"ModifierKeyOrder"] global:YES];
+}
+
+static void sampleContacts(int device, BOOL builtin, Finger *data, int n, double timestamp) {
+    float x[16], y[16];
+    int count = 0;
+    for (int i = 0; i < n && count < 16; i++) {
+        if (data[i].state != MTTouchStateTouching && data[i].state != MTTouchStateMakeTouch) continue;
+        x[count] = data[i].px;
+        y[count++] = data[i].py;
+    }
+    JTContactFrame(device, builtin, x, y, count, timestamp);
+}
+
 
 /* Character Recognizer Begin */
 typedef struct {
@@ -348,6 +379,7 @@ static void turnOffCharacters() {
 
 void turnOffGestures() {
     [keyUtil finishRecordedShortcuts];
+    JTPracticeRelease();
     releaseSimulatedPointerState();
     turnOffTrackpad();
     turnOffMagicMouse();
@@ -355,6 +387,7 @@ void turnOffGestures() {
 }
 
 static void mouseClick(int a, CGFloat x, CGFloat y) {
+    if (JTPracticeActive()) return;
     CGPoint location = CGPointMake(x, y);
 
     if (a & 4) {
@@ -490,6 +523,7 @@ static void getWindowSize(CFTypeRef winRef, CGFloat *w, CGFloat *h) {
 }
 
 static void setWindowPos(CFTypeRef window, CGFloat x, CGFloat y) {
+    if (JTPracticeActive()) return;
     CGPoint t1 = CGPointMake(x, y);
     CFTypeRef newLocRef = AXValueCreate(kAXValueCGPointType, (void *)&t1);
     if (newLocRef) {
@@ -515,6 +549,7 @@ static void setWindowPos2(CFTypeRef window, CGFloat x, CGFloat y, CGFloat baseX,
     setWindowPos(window, appX+x-baseX, appY+y-baseY);
 }
 static int setWindowSize2(CFTypeRef window, CGFloat x, CGFloat y, CGFloat baseX, CGFloat baseY) {
+    if (JTPracticeActive()) return 0;
     CGFloat appW, appH;
     getWindowSize(window, &appW, &appH);
     return setWindowSize(window, appW+x-baseX, appH+y-baseY);
@@ -618,6 +653,7 @@ static NSString* nameOfAxui(CFTypeRef ref) {
 }
 
 static CFTypeRef activateWindowAtPosition(CGFloat x, CGFloat y) {
+    if (JTPracticeActive()) return nil;
     AXUIElementRef focusedElement;
     CFTypeRef windowRef, tmp;
     pid_t theTgtAppPID = 0;
@@ -883,42 +919,42 @@ static BOOL isMouseOnEmptySpace() {
     return ret;
 }
 
-static NSString* commandForGesture(NSString *gesture, int device) {
-    NSString *ret = nil;
-    CFTypeRef axui = axuiUnderMouse();
-    pid_t targetPID = 0;
-    if (axui && AXUIElementGetPid((AXUIElementRef)axui, &targetPID) == kAXErrorSuccess &&
-        targetPID == getpid()) {
-        CFSafeRelease(axui);
+static NSDictionary *clickBinding(NSString *gesture, int device, NSString **application) {
+    CFTypeRef element = axuiUnderMouse();
+    pid_t pid = 0;
+    if (element && AXUIElementGetPid((AXUIElementRef)element, &pid) == kAXErrorSuccess && pid == getpid()) {
+        CFRelease(element);
         return nil;
     }
-    NSString *application = nameOfAxui(axui);
-
-    NSDictionary *commandDict = nil;
-    if (device == TRACKPAD) {
-        commandDict = [Settings copyCommandForApplication:application
-                                                   gesture:gesture
-                                               commandsKey:@"TrackpadCommands"
-                                           includeCatchAll:NO];
-    } else if (device == MAGICMOUSE) {
-        commandDict = [Settings copyCommandForApplication:application
-                                                   gesture:gesture
-                                               commandsKey:@"MagicMouseCommands"
-                                           includeCatchAll:NO];
-    }
-
-    if (commandDict && [[commandDict objectForKey:@"Enable"] boolValue]) {
-        ret = [[[commandDict objectForKey:@"Command"] retain] autorelease];
-    }
-
-    [commandDict release];
-    CFSafeRelease((CFStringRef)application);
-    CFSafeRelease(axui);
-
-    return ret;
+    NSString *app = nameOfAxui(element);
+    *application = [[app retain] autorelease];
+    NSDictionary *binding = [Settings copyCommandForApplication:app gesture:gesture
+        commandsKey:device == TRACKPAD ? @"TrackpadCommands" : @"MagicMouseCommands" includeCatchAll:NO];
+    [app release];
+    CFSafeRelease(element);
+    return [binding autorelease];
 }
 
+static NSString* commandForGesture(NSString *gesture, int device) {
+    if (JTPracticeActive()) {
+        if ([gesture hasSuffix:@"Scroll"]) return @"Auto Scroll";
+        if ([gesture isEqual:@"One-Fix One-Slide"] || [gesture isEqual:@"V-Shape"])
+            JTPracticeReport(gesture, device, @"match", 0);
+        return nil;
+    }
+    NSString *application = nil;
+    NSDictionary *binding = clickBinding(gesture, device, &application);
+    return [binding[@"Enable"] boolValue] ? binding[@"Command"] : nil;
+}
 
+static void recordFixedGesture(NSString *gesture, int device, NSString *action) {
+    NSString *application = nil;
+    NSDictionary *binding = clickBinding(gesture, device, &application);
+    if ([action isEqual:binding[@"Command"]])
+        JTRecordGesture(binding, gesture, device, application, JTCurrentPosture(), NO);
+}
+
+static void doCommand(NSString *gesture, int device, JTPosture sample);
 static void dispatchCommand(NSString *gesture, int device) {
     // This is the engine-side enforcement layer. Settings UI validation can be
     // bypassed by imported legacy preferences, so conflicting three-contact
@@ -931,6 +967,12 @@ static void dispatchCommand(NSString *gesture, int device) {
         return;
     }
 
+    if (JTPracticeActive()) {
+        JTPracticeReport(gesture, device, @"match", 0);
+        return;
+    }
+    unsigned generation = JTPracticeGeneration();
+    JTPosture sample = JTCurrentPosture();
     if (!JTCommandDispatchPolicyTryEnqueue(&commandDispatchPolicy)) {
         if (logLevel >= LOG_LEVEL_INFO) {
             NSLog(@"Dropped gesture \"%@\": command queue is full", gesture);
@@ -954,7 +996,8 @@ static void dispatchCommand(NSString *gesture, int device) {
             return;
         }
         NSDate *start = [NSDate date];
-        doCommand(gesture, device);
+        if (generation != JTPracticeGeneration() || JTPracticeActive()) return;
+        doCommand(gesture, device, sample);
         NSTimeInterval timeInterval = -[start timeIntervalSinceNow];
         if (device >= 0 && device < sizeof(deviceTypeName) / sizeof(deviceTypeName[0]) && logLevel >= LOG_LEVEL_INFO) NSLog(@"Gesture \"%@\" for %@ took %f s", gesture, deviceTypeName[device], timeInterval);
     });
@@ -1002,7 +1045,7 @@ static void simulateKeyCodeForTarget(CGKeyCode keyCode,
                    targetPID:keyboardTargetPID(targetPID)];
 }
 
-static void doCommand(NSString *gesture, int device) {
+static void doCommand(NSString *gesture, int device, JTPosture sample) {
     CFTypeRef axui;
     if (device == CHARRECOGNITION) {
         axui = getForemostApp();
@@ -1036,7 +1079,9 @@ static void doCommand(NSString *gesture, int device) {
                                            includeCatchAll:YES];
     }
 
-    if (commandDict && [[commandDict objectForKey:@"Enable"] boolValue]) {
+    BOOL blocked = device == TRACKPAD && JTPostureBlocked(commandDict,sample,gesture);
+    JTRecordGesture(commandDict,gesture,device,application,sample,blocked);
+    if (commandDict && [[commandDict objectForKey:@"Enable"] boolValue] && !blocked) {
         CGFloat x, y;
         getMousePosition(&x, &y);
         if ([[commandDict objectForKey:@"IsAction"] boolValue]) {
@@ -1378,6 +1423,19 @@ static void setCursorWindowAtMouse() {
 
 
 #pragma mark - Trackpad
+
+static BOOL browserOwnsHorizontalSwipe(void) {
+    if (JTPracticeActive()) {
+        NSString *app = JTPracticeApplication();
+        return [app isEqual:@"Safari"] || [app isEqual:@"Firefox"];
+    }
+    CFTypeRef element = axuiUnderMouse();
+    NSString *app = nameOfAxui(element);
+    BOOL ownsSwipe = [app isEqual:@"Safari"] || [app isEqual:@"Firefox"];
+    [app release];
+    CFSafeRelease(element);
+    return ownsSwipe;
+}
 
 static void gestureTrackpadChangeSpace(const Finger *data, int nFingers) {
     static int step = 0;
@@ -1797,6 +1855,7 @@ static int gestureTrackpadMoveResize(const Finger *data, int nFingers, double ti
                         if ([commandForGesture(@"One-Fix One-Slide", TRACKPAD) isEqualToString:@"Move / Resize"] && !isMouseOnEmptySpace())
                             type = 2;
                     }
+                    if (type) recordFixedGesture(@"One-Fix One-Slide", TRACKPAD, @"Move / Resize");
                 } else
                     step = 0;
             }
@@ -1897,7 +1956,7 @@ static void gestureTrackpadOneFixTwoSlide(const Finger *data, int nFingers, doub
 
                         eventRef = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, location, kCGMouseButtonLeft);
                         CGEventSetIntegerValueField(eventRef, kCGMouseEventButtonNumber, 0);
-                        CGEventPost(kCGSessionEventTap, eventRef);
+                        if (!JTPracticeActive()) CGEventPost(kCGSessionEventTap, eventRef);
                         CFRelease(eventRef);
                     } else {
                         if (avgy2 > avgy) { //one fix two slide up
@@ -1981,9 +2040,16 @@ static void gestureTrackpadOneFixOneTap(const Finger *data, int nFingers, double
         count++;
     }
     bool drawing = enCharRegTP && (enOneDrawing || enTwoDrawing);
+    BOOL measuredPair = state.direction.sampleCount >= 2 && count == 1 && contacts[0].id == state.anchorID && timestamp - state.pairTime <= clickSpeed;
+    static BOOL previousPair;
     JTAnchoredTapResult result = JTAnchoredTapUpdate(&state, contacts, count, timestamp,
         clickSpeed, stvt / 10, drawing ? charRegIndexRingDistance : INFINITY,
         external, enHanded != 0, slope);
+    if (JTPracticeActive() && external && previousPair && measuredPair) {
+        double dx = state.tapStart.x - state.anchorStart.x, dy = state.tapStart.y - state.anchorStart.y;
+        if (fabs(dx) > 0.005) JTPracticeReport(@"", TRACKPAD, @"angle", atan(dy / dx) * 180 / M_PI * (enHanded ? -1 : 1));
+    }
+    previousPair = count == 2;
     if (result.began) JTOneFixTapClickSuppressionBegin(&oneFixTapClickSuppression);
     if (result.ended) JTOneFixTapClickSuppressionEnd(&oneFixTapClickSuppression, monotonicTimeNanos());
     if (result.direction == JTOneFixTapDirectionLeft) dispatchCommand(@"One-Fix Left-Tap", TRACKPAD);
@@ -2063,9 +2129,7 @@ static void gestureTrackpadSwipeThreeFingers(const Finger *data, int nFingers) {
                 // TODO: should check if the ACTIVE app is Safari or Firefox and,
                 // if so, check if the mouse cursor is on its active WINDOW
                 // that is, is it able to receive multi-touch events?
-                CFTypeRef axui = axuiUnderMouse();
-                NSString *application = nameOfAxui(axui);
-                if (![application isEqualToString:@"Safari"] && ![application isEqualToString:@"Firefox"]) {
+                if (!browserOwnsHorizontalSwipe()) {
                     dispatchCommand(@"Three-Swipe-Left", TRACKPAD);
                     for (int i = 0; i < nFingers; i++) {
                         startx[i] = data[i].px;
@@ -2076,9 +2140,7 @@ static void gestureTrackpadSwipeThreeFingers(const Finger *data, int nFingers) {
         } else if (moveRight == 3 && type != 4) {
             if (sumx > 0.30) {
                 type = 4;
-                CFTypeRef axui = axuiUnderMouse();
-                NSString *application = nameOfAxui(axui);
-                if (![application isEqualToString:@"Safari"] && ![application isEqualToString:@"Firefox"]) {
+                if (!browserOwnsHorizontalSwipe()) {
                     dispatchCommand(@"Three-Swipe-Right", TRACKPAD);
                     for (int i = 0; i < nFingers; i++) {
                         startx[i] = data[i].px;
@@ -2362,8 +2424,10 @@ static void gestureTrackpadEdgeVolumeScrub(const Finger *data, int nFingers,
      * eligible two-contact scrub. The policy also blocks every 3 -> 2 release
      * until all contacts have lifted.
      */
+    static BOOL volumeRecorded;
     int rawContactCount = trackpadNFingers;
     if (rawContactCount <= 0) {
+        volumeRecorded = NO;
         JTEdgeVolumeScrubPolicyUpdate(&edgeVolumeScrubPolicy, 0, -1, -1,
                                       0, 0, 0, timestamp,
                                       leftEnabled, rightEnabled);
@@ -2418,7 +2482,20 @@ static void gestureTrackpadEdgeVolumeScrub(const Finger *data, int nFingers,
         (data[0].py + data[1].py) / 2.0f,
         timestamp,
         leftEnabled, rightEnabled);
-    dispatchVolumeScrubSteps(result.volumeSteps);
+    if (JTPracticeActive()) {
+        if (result.volumeSteps) JTPracticeReport(firstX + secondX < 1 ? @"Left-Side Volume Scrub" :
+            @"Right-Side Volume Scrub", TRACKPAD, @"match", result.volumeSteps);
+    } else if (result.volumeSteps) {
+        if (!volumeRecorded) {
+            NSString *gesture = firstX + secondX < 1 ? @"Left-Side Volume Scrub" : @"Right-Side Volume Scrub";
+            NSDictionary *binding = [Settings copyCommandForApplication:@"All Applications" gesture:gesture
+                commandsKey:@"TrackpadCommands" includeCatchAll:NO];
+            JTRecordGesture(binding, gesture, TRACKPAD, nil, JTCurrentPosture(), NO);
+            [binding release];
+            volumeRecorded = YES;
+        }
+        dispatchVolumeScrubSteps(result.volumeSteps);
+    }
 }
 
 static void gestureTrackpadAutoScroll(const Finger *data, int nFingers, double timestamp) {
@@ -2467,6 +2544,7 @@ static void gestureTrackpadAutoScroll(const Finger *data, int nFingers, double t
         float avgY = (data[0].py + data[1].py) / 2;
         float speedf = -((midY - avgY) * (midY - avgY) *
                          (midY - avgY) * 50 * 8);
+        BOOL starting = !startAlready;
         if (!startAlready && fabs(speedf) < 0.1)
             speedf = 0;
         else
@@ -2474,6 +2552,13 @@ static void gestureTrackpadAutoScroll(const Finger *data, int nFingers, double t
 
         int speed = (int)(speedf < 0 ? floorf(speedf) : ceilf(speedf));
         autoScrollFlag = speed == 0 ? 0 : (speed > 0 ? 1 : -1);
+        if (JTPracticeActive()) {
+            if (speed) JTPracticeReport(fminf(x[0],x[1]) < 0.08 ? @"Left-Side Scroll" : @"Right-Side Scroll", TRACKPAD, @"match", speed);
+            sttime = timestamp + 0.05;
+            return;
+        }
+        if (starting && speed) recordFixedGesture(chk[0] && fminf(x[0],x[1]) < 0.08 ?
+            @"Left-Side Scroll" : @"Right-Side Scroll", TRACKPAD, @"Auto Scroll");
         CGEventRef eventRef = CGEventCreateScrollWheelEvent(
             NULL, kCGScrollEventUnitPixel, 1, speed);
         if (eventRef) {
@@ -2504,6 +2589,8 @@ static int trackpadCallback(MTDeviceRef device, Finger *data, int nFingers, doub
     // x is mirrored later for left-handed gestures. Keep the external pad's
     // chosen slope relative to its physical surface for either hand.
     double slope = external ? (enHanded ? -externalTapSlope : externalTapSlope) : 1;
+    sampleContacts(TRACKPAD, builtin, data, nFingers, timestamp);
+    if (external) slope = JTPracticeSlope(slope, enHanded);
     trackpadNFingers = nFingers;
     if (!enAll || !enTPAll) {
         atomic_store(&trackpadClickContacts, 0);
@@ -2903,6 +2990,7 @@ static int gestureMagicMouseV(const Finger *data, int nFingers) {
                [commandForGesture(@"V-Shape", MAGICMOUSE) isEqualToString:@"Move / Resize"]) {
                 init = 1;
                 type = 1;
+                recordFixedGesture(@"V-Shape", MAGICMOUSE, @"Move / Resize");
             }
         } else if (nFingers == 0) {
             firstTouch = 1;
@@ -3111,9 +3199,11 @@ static int gestureMagicMouseThumb(const Finger *data, int nFingers) {
                         [pool release];
                         type = 1;
                         quickTabSwitching = 1;
+                        recordFixedGesture(@"Thumb", MAGICMOUSE, @"Quick Tab Switching");
                     }
                 } else if ([commandForGesture(@"Thumb", MAGICMOUSE) isEqualToString:@"Middle Click"]) {
                     type = 1;
+                    recordFixedGesture(@"Thumb", MAGICMOUSE, @"Middle Click");
                     simulating = MIDDLEBUTTONDOWN;
                     simulatingByDevice = MAGICMOUSE;
 
@@ -3276,6 +3366,7 @@ static int magicMouseCallback(MTDeviceRef device, Finger *data, int nFingers, do
             data[i].px = 1 - data[i].px;
     }
 
+    if (JTPracticeActive()) sampleContacts(MAGICMOUSE, NO, data, nFingers, timestamp);
     if (!ignore) {
         int thumbPresent = gestureMagicMouseThumb(data, nFingers);
         disableHorizontalScroll = (nFingers > 1);
@@ -3410,6 +3501,7 @@ static void multitouchDeviceAdded(void* refCon, io_iterator_t iterator) {
 static void multitouchDeviceRemoved(void* refCon, io_iterator_t iterator) {
     io_service_t removedDevice;
     while ((removedDevice = IOIteratorNext(iterator))) {
+        JTPracticeRelease();
         io_name_t devName;
         io_string_t pathName;
         CFTypeRef deviceIDRef;
@@ -3483,6 +3575,15 @@ static uint64_t monotonicTimeNanos(void) {
 }
 
 static CGEventRef CGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon) {
+    if ((heldButtonUp == kCGEventLeftMouseUp && type == kCGEventLeftMouseDragged) ||
+        (heldButtonUp == kCGEventRightMouseUp && type == kCGEventRightMouseDragged)) return NULL;
+    if (heldButtonUp && type == heldButtonUp) {
+        if (practicePress) JTPracticeReport(practicePress, practiceDevice, @"release", 0);
+        JTPracticeRelease();
+        return NULL;
+    }
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput)
+        JTPracticeRelease();
     // A click dispatched by a mapped tap must pass through its own tap-to-click suppression.
     if (event && CGEventGetIntegerValueField(event, kCGEventSourceUserData) == jtClickActionTag)
         return event;
@@ -3599,7 +3700,33 @@ static CGEventRef CGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEve
             device = MAGICMOUSE;
         }
         if (gesture != nil) {
-            NSString *command = commandForGesture(gesture, device);
+            if (JTPracticeActive()) {
+                JTPracticeRelease();
+                heldButtonUp = type == kCGEventLeftMouseDown ? kCGEventLeftMouseUp : kCGEventRightMouseUp;
+                practicePress = [gesture copy];
+                practiceDevice = device;
+                JTPracticeReport(gesture, device, @"press", 0);
+                return NULL;
+            }
+            NSString *application = nil;
+            NSDictionary *binding = clickBinding(gesture, device, &application);
+            NSString *command = [binding[@"Enable"] boolValue] ? binding[@"Command"] : nil;
+            JTPosture sample = JTCurrentPosture();
+            BOOL blocked = device == TRACKPAD && JTPostureBlocked(binding, sample, gesture);
+            BOOL directClick = [@[@"Middle Click",@"Left Click",@"Right Click",@"Open Link in New Tab"] containsObject:command ?: @""];
+            if (command && (blocked || directClick || [binding[@"HoldShortcut"] boolValue]))
+                JTRecordGesture(binding,gesture,device,application,sample,blocked);
+            if (command && blocked) {
+                heldButtonUp = type == kCGEventLeftMouseDown ? kCGEventLeftMouseUp : kCGEventRightMouseUp;
+                return NULL;
+            }
+            if (command && ![binding[@"IsAction"] boolValue] && [binding[@"HoldShortcut"] boolValue]) {
+                if ([keyUtil beginHeldShortcut:binding]) {
+                    heldButtonUp = type == kCGEventLeftMouseDown ? kCGEventLeftMouseUp : kCGEventRightMouseUp;
+                    return NULL;
+                }
+                return event;
+            }
             if ([command isEqualToString:@"Middle Click"]) {
                 simulating = MIDDLEBUTTONDOWN;
                 simulatingByDevice = device;
@@ -3683,7 +3810,7 @@ static CGEventRef CGEventCallback(CGEventTapProxy proxy, CGEventType type, CGEve
         else if ((trackpadNFingers == 3 || trackpadNFingers == 4) && simulating == MIDDLEBUTTONDOWN)
             return NULL;
     } else if (type == kCGEventMouseMoved) {
-        if (quickTabSwitching) {
+        if (quickTabSwitching && !JTPracticeActive()) {
             selectSafariTab();
         } else if (simulating == MIDDLEBUTTONDOWN) {
             CGEventSetIntegerValueField(event, kCGMouseEventButtonNumber, 2);
@@ -3973,6 +4100,7 @@ static void stopMultitouchDevices(void) {
 
 - (void)reload {
     if (logLevel >= LOG_LEVEL_INFO) NSLog(@"Reloading gestures.");
+    JTPracticeRelease();
     stopMultitouchDevices();
     // Give MultitouchSupport a moment before restarting, without blocking the
     // main thread that also runs gesture commands. A newer reload or engine
@@ -4611,7 +4739,7 @@ static int mouseRecognizer(float x, float y, int step) {
                         dispatch_async(dispatch_get_main_queue(), ^{
                             [gestureWindow display];
                             [gestureWindow setLevel:NSScreenSaverWindowLevel];
-                            [gestureWindow makeKeyAndOrderFront:nil];
+                            if (!JTPracticeActive()) [gestureWindow makeKeyAndOrderFront:nil];
                         });
                         distCounter = -1;
                         returnValue = 1;
@@ -4733,7 +4861,7 @@ static void trackpadRecognizerOne(const Finger *data, int nFingers, double times
                         [gestureWindow addPointX:data[0].px Y:data[0].py];
                         [gestureWindow display];
                         [gestureWindow setLevel:NSScreenSaverWindowLevel];
-                        [gestureWindow makeKeyAndOrderFront:nil];
+                        if (!JTPracticeActive()) [gestureWindow makeKeyAndOrderFront:nil];
                     });
 
                     step = 3;
@@ -4910,7 +5038,7 @@ static void trackpadRecognizerTwo(const Finger *data, int nFingers, double times
                                 dispatch_async(dispatch_get_main_queue(), ^{
                                     [gestureWindow display];
                                     [gestureWindow setLevel:NSScreenSaverWindowLevel];
-                                    [gestureWindow makeKeyAndOrderFront:nil];
+                                    if (!JTPracticeActive()) [gestureWindow makeKeyAndOrderFront:nil];
                                 });
                                 distCounter = -1;
                             } else {
@@ -4951,6 +5079,7 @@ static void trackpadRecognizerTwo(const Finger *data, int nFingers, double times
 #pragma mark -
 
 - (void) dealloc {
+    JTPracticeRelease();
     releaseSimulatedPointerState();
     multitouchStartGeneration++;
     stopMultitouchDevices();
@@ -4983,6 +5112,9 @@ static void trackpadRecognizerTwo(const Finger *data, int nFingers, double times
         CFRelease(systemWideElement);
         systemWideElement = NULL;
     }
+    [keyUtil finishRecordedShortcuts];
+    [keyUtil release];
+    keyUtil = nil;
     if (me == self) {
         me = nil;
     }

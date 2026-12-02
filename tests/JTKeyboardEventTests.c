@@ -104,6 +104,19 @@ int main(void) {
            (CGEventGetFlags(modifier) & 0x40), "listeners see a right Option flags change");
     CFRelease(modifier);
 
+    for (size_t i = 0; i < 2; i++) {
+        CGKeyCode key = i ? 63 : 61;
+        CGEventFlags mask = i ? kCGEventFlagMaskSecondaryFn : kCGEventFlagMaskAlternate | 0x40;
+        size_t count = JTKeyboardEventBuildStrokePlan(key, 0, JTKeyboardEventDeliveryUserSession,
+                                                       session, JT_KEYBOARD_EVENT_MAX_CHORD_STROKES);
+        Assert(count == 2 && session[0].flags == mask && session[1].flags == 0,
+               "standalone modifier has distinct press and release flags");
+        CGEventRef e = JTKeyboardEventCreate(key, true, session[0].flags);
+        Assert(CGEventGetType(e) == kCGEventFlagsChanged && CGEventGetFlags(e) == mask,
+               "Fn and right Option use physical modifier event types");
+        CFRelease(e);
+    }
+
     CGEventFlags screenshotFlags = JTKeyboardEventModifierFlags(
         true, true, false, true);
     size_t screenshotCount = JTKeyboardEventBuildStrokePlan(

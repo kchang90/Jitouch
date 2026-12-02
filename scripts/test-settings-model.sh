@@ -26,6 +26,7 @@ done
     -import-objc-header "$repo_root/modern/settings/ui/JTSwiftBridge.h" \
     -Xcc -I"$repo_root/modern/settings" -Xcc -I"$repo_root/modern/engine" \
     "$repo_root/modern/settings/ui/AssignmentRules.swift" \
+    "$repo_root/modern/settings/ui/PracticeScene.swift" \
     "$repo_root/modern/settings/ui/SettingsModel.swift" \
     "$repo_root/tests/SettingsModelTests/main.swift" \
     "$test_build"/*.o \

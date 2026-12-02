@@ -6,3 +6,4 @@
 #import "JTShortcutRecorderField.h"
 #import "JTThreeFingerGestureSafety.h"
 #import "JTEngineController.h"
+#import "../../../jitouch/Jitouch/JTPractice.h"

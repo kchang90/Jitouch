@@ -70,6 +70,8 @@ struct SettingsIcon: View {
 
 struct SettingsRootView: View {
     @ObservedObject var model: SettingsModel
+    @ViewState private var history = false
+    @ViewState private var practice: PracticeLaunch?
     @AppStorage("SettingsPane") private var storedPane = SettingsPane.general.rawValue
 
     private var selection: SettingsPane? {
@@ -90,6 +92,14 @@ struct SettingsRootView: View {
                 }
                 .tag(pane)
             }
+            .safeAreaInset(edge: .bottom) {
+                VStack(alignment:.leading,spacing:10) {
+                Button { history = true } label: { Label("Recent gestures",systemImage:"clock") }
+                Button { practice = PracticeLaunch() } label: {
+                    Label("Try gestures", systemImage: "hand.tap")
+                }
+                }.padding()
+            }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
         } detail: {
             Group {
@@ -104,6 +114,12 @@ struct SettingsRootView: View {
                     DevicePane(model: model, kind: .drawing)
                 }
             }
+        }
+        .sheet(isPresented:$history) { RecentGestures(model:model) }
+        .onReceive(NotificationCenter.default.publisher(for:.init("JTShowRecent"))) { _ in history = true }
+        .sheet(item: $practice) { request in PracticePane(model: model, request: request) }
+        .onReceive(NotificationCenter.default.publisher(for: .init("JTShowPractice"))) {
+            practice = $0.object as? PracticeLaunch
         }
         .background(WindowTitle(title: (selection ?? .general).title))
         .frame(minWidth: 720, minHeight: 520)
@@ -196,11 +212,24 @@ struct GeneralPane: View {
                     }
                 }
                 Toggle("Show in menu bar", isOn: model.boolBinding("ShowIcon", default: true))
+                LabeledContent("Version") {
+                    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+                    Button(version) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(version, forType: .string)
+                    }.buttonStyle(.link).help("Copy version")
+                }
+                DisclosureGroup("Help & Diagnostics") {
                 Picker("Logging", selection: model.integerBinding("LogLevel", default: 0)) {
                     Text("Quiet").tag(-1)
                     Text("Default").tag(0)
                     Text("Info").tag(1)
                     Text("Debug").tag(2)
+                }
+                Text("Info records gestures and devices. Debug also includes shortcut and app names.").font(.caption)
+                Button("Record a test") {
+                    NotificationCenter.default.post(name: .init("JTShowPractice"), object: PracticeLaunch(diagnostics: true))
+                }
                 }
             } footer: {
                 Text("Press ⌃⌥⌘⎋ at any time to pause all gestures.")
@@ -317,13 +346,10 @@ struct DevicePane: View {
                         Text("Left hand").tag(1)
                     }
                     .pickerStyle(.segmented)
+                    DisclosureGroup("Trackpad adjustments") {
                     Toggle("Reject accidental multi-finger touches on the built-in trackpad",
-                           isOn: model.boolBinding("BuiltinPalmGuard", default: true))
-                    let oldAngle = 45 * max(-1, min(1, model.integer("ExternalTapAxis", default: 0)))
-                    let angle = model.integerBinding("ExternalTapAngle", default: oldAngle)
-                    Stepper(value: angle, in: -75...75, step: 5) {
-                        Text(String(format: jtText("Magic Trackpad tap angle: %d°"), angle.wrappedValue))
-                        Text("Set the line between your fingers. Positive angles rise to the right; negative angles fall to the right.")
+                           isOn: model.boolBinding("BuiltinPalmGuard", default: false))
+                        Text("Use Try gestures to calibrate a light tap or protect one assignment.").font(.caption)
                     }
                     Toggle(isOn: Binding(
                         get: { model.dragProtectionOn },
@@ -504,6 +530,11 @@ struct AssignmentRow: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
+            Button {
+                NotificationCenter.default.post(name: .init("JTShowPractice"),
+                    object: PracticeLaunch(kind: kind, application: assignment.application, gesture: assignment.gesture))
+            } label: { Image(systemName: "play.circle") }
+            .buttonStyle(.borderless).help("Try this assignment")
             Button {
                 edit(assignment)
             } label: {

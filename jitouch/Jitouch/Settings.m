@@ -274,7 +274,7 @@ static int notSynchronize;
     //Trackpad
     enTPAll = [[settings objectForKey:@"enTPAll"] intValue];
     enHanded = [[settings objectForKey:@"Handed"] intValue];
-    builtinPalmGuard = !settings[@"BuiltinPalmGuard"] || [settings[@"BuiltinPalmGuard"] boolValue];
+    builtinPalmGuard = [settings[@"BuiltinPalmGuard"] boolValue];
     // Earlier builds stored left/right diagonal presets as -1, 0 or 1.
     double angle = settings[@"ExternalTapAngle"] ? [settings[@"ExternalTapAngle"] doubleValue]
                                                  : 45.0 * [settings[@"ExternalTapAxis"] intValue];
@@ -324,7 +324,9 @@ static int notSynchronize;
 
             NSMutableDictionary *gestures = [[NSMutableDictionary alloc] init];
             for (NSDictionary *gesture in [app objectForKey:@"Gestures"]) {
-                [gestures setObject:gesture forKey:[gesture objectForKey:@"Gesture"]];
+                NSMutableDictionary *binding = [NSMutableDictionary dictionaryWithDictionary:gesture];
+                binding[@"JTBindingScope"] = app[@"Application"];
+                [gestures setObject:binding forKey:gesture[@"Gesture"]];
             }
             [map setObject:gestures forKey:appName];
             [gestures release];

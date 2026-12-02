@@ -76,6 +76,11 @@ enum DeviceKind: String, CaseIterable, Identifiable {
         }
     }
 
+    func supportsHold(_ gesture: String) -> Bool {
+        (self == .trackpad && ["Four-Finger Click", "Three-Finger Click"].contains(gesture)) ||
+        (self == .magicMouse && ["Middle Click", "Three-Finger Click"].contains(gesture))
+    }
+
     var builtInActions: [String] {
         var actions = [
             "-", "Copy", "Paste", "New", "Open", "Save", "New Tab",
@@ -151,8 +156,9 @@ enum AssignmentRules {
     static func describe(command: [String: Any]) -> String {
         let isAction = (command["IsAction"] as? NSNumber)?.boolValue ?? false
         if !isAction {
-            if let order = command["ModifierKeyOrder"] as? [NSNumber], !order.isEmpty,
-               let code = command["KeyCode"] as? NSNumber {
+            let order = command["ModifierKeyOrder"] as? [NSNumber] ?? []
+            let storedFlags = command["ModifierFlags"] as? NSNumber
+            if (!order.isEmpty || storedFlags?.uintValue == 0), let code = command["KeyCode"] as? NSNumber {
                 let flags = (command["ModifierFlags"] as? NSNumber)?.uintValue ?? 0
                 return JTShortcutTitle(flags, code.uint16Value, order)
             }

@@ -95,9 +95,11 @@ struct AssignmentEditor: View {
     @ViewState private var action: ActionChoice = .builtIn("-")
     @ViewState private var filePath = ""
     @ViewState private var urlText = ""
+    @ViewState private var holdShortcut = false
     @ViewState private var keepShortcutFocus = true
     @ViewState private var enabled = true
     @ViewState private var validationMessage: String?
+    @ViewState private var testAfterSave = false
     @ViewState private var confirmingReplace = false
     @ViewState private var confirmingDelete = false
     @ViewState private var loaded = false
@@ -190,8 +192,19 @@ struct AssignmentEditor: View {
                     switch action {
                     case .shortcut:
                         LabeledContent("Shortcut") {
+                            Menu("Choose key") {
+                                ForEach([63, 58, 61, 59, 62, 56, 60, 55, 54, 49, 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111], id: \.self) { code in
+                                    Button(JTShortcutTitle(0, UInt16(code), [])) {
+                                        recorder.field.modifierKeyOrder = []
+                                        recorder.field.setModifierFlags(0, keyCode: UInt16(code))
+                                    }
+                                }
+                            }.fixedSize()
                             ShortcutRecorderView(field: recorder.field)
                                 .frame(width: 180, height: 22)
+                        }
+                        if kind.supportsHold(gesture) {
+                            Toggle("Hold key until I release", isOn: $holdShortcut)
                         }
                         Toggle("Keep current window focused", isOn: $keepShortcutFocus)
                     case .file:
@@ -239,7 +252,8 @@ struct AssignmentEditor: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(jtText(isNew ? "Add" : "Save"), action: save)
+                Button("Save & try") { testAfterSave = true; save() }
+                Button(jtText(isNew ? "Add" : "Save")) { testAfterSave = false; save() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(16)
@@ -285,6 +299,7 @@ struct AssignmentEditor: View {
         let isAction = (command["IsAction"] as? NSNumber)?.boolValue ?? false
         if !isAction {
             action = .shortcut
+            holdShortcut = command["HoldShortcut"] as? Bool ?? false
             keepShortcutFocus = (command["KeepShortcutFocus"] as? Bool) ?? false
             recorder.field.modifierKeyOrder = command["ModifierKeyOrder"] as? [NSNumber] ?? []
             recorder.field.setModifierFlags(
@@ -359,10 +374,12 @@ struct AssignmentEditor: View {
         command.removeValue(forKey: "OpenFilePath")
         command.removeValue(forKey: "OpenURL")
         let chosen = requiredAction.map(ActionChoice.builtIn) ?? action
+        command.removeValue(forKey: "HoldShortcut")
         command.removeValue(forKey: "KeepShortcutFocus")
         command.removeValue(forKey: "ModifierKeyOrder")
         switch chosen {
         case .shortcut:
+            if kind.supportsHold(gesture) && holdShortcut { command["HoldShortcut"] = true }
             command["KeepShortcutFocus"] = keepShortcutFocus
             let field = recorder.field
             if !field.modifierKeyOrder.isEmpty { command["ModifierKeyOrder"] = field.modifierKeyOrder }
@@ -408,6 +425,11 @@ struct AssignmentEditor: View {
             command["ModifierFlags"] = NSNumber(value: 0)
             command["KeyCode"] = NSNumber(value: 0)
         }
+        if let original, original.application != application.name ||
+            !(JTBindingIdentity(original.command) as NSDictionary).isEqual(to:JTBindingIdentity(command)) {
+            command.removeValue(forKey: "TouchRule")
+            command.removeValue(forKey: "TouchPatterns")
+        }
         return command
     }
 
@@ -436,5 +458,11 @@ struct AssignmentEditor: View {
             return
         }
         dismiss()
+        if testAfterSave {
+            let test = PracticeLaunch(kind:kind,application:application.name,gesture:gesture)
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.35) {
+                NotificationCenter.default.post(name:.init("JTShowPractice"), object:test)
+            }
+        }
     }
 }
